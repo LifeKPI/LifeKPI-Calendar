@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // User-owned data
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // Chats subcollection: users/{uid}/chats/{chatId}
+      match /chats/{chatId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Tasks subcollection: users/{uid}/tasks/{taskId}
+      match /tasks/{taskId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // Referral statistics
+    match /referrals/{referralCode} {
+      // Anyone can read referral stats (for public statistics)
+      allow read: if true;
+      // Only authenticated users can write (to update clicks/registrations)
+      allow write: if request.auth != null;
+    }
+
+    // Traffic source analytics
+    match /traffic_sources/{docId} {
+      // Only authenticated users can read their own traffic data
+      allow read: if request.auth != null && (resource == null || resource.data.uid == request.auth.uid);
+      // Anyone can write (for anonymous tracking before registration)
+      allow write: if true;
+    }
+  }
+}
+
+
+

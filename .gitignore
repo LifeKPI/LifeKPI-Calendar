@@ -1,0 +1,24 @@
+﻿# Next.js
+.next/
+out/
+node_modules/
+npm-debug.log*
+
+# Видео/медиа
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.zip
+
+# Секреты
+.env*
+!.env.example
+
+# Системные
+.DS_Store
+Thumbs.db
+
+# Build outputs and local Firebase configuration
+dist/
+.firebaserc

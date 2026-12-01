@@ -1,0 +1,303 @@
+{
+  "app": {
+    "name": "LifeKPI — AI Calendar & Todo",
+    "seo": {
+      "title": "AI Calendar & Todo App | LifeKPI — Smart Task Planner",
+      "description": "LifeKPI — smart AI calendar and task planner. Manage your schedule through chat, create tasks in natural language, sync events. Free organizer with artificial intelligence."
+    }
+  },
+  "auth": {
+    "login": "Login",
+    "register": "Register",
+    "email": "Email",
+    "password": "Password",
+    "displayName": "Display Name",
+    "logout": "Logout",
+    "loginSuccess": "Logged in successfully",
+    "registerSuccess": "Registered successfully",
+    "loginError": "Login failed",
+    "registerError": "Registration failed",
+    "loginWithPassword": "Sign in with password",
+    "loginWithEmailLink": "Sign in with email link",
+    "sendMagicLink": "Send magic link",
+    "magicLinkSent": "Check your email for the sign-in link",
+    "quotaExceeded": "Daily email quota exceeded. Please try again tomorrow or use Google sign-in.",
+    "or": "or",
+    "checkEmail": "Check your email",
+    "emailLinkDescription": "We'll send you a link to sign in without a password",
+    "confirmEmail": "Please confirm your email address to complete sign in",
+    "completingSignIn": "Completing sign in...",
+    "signInWithGoogle": "Sign in with Google",
+    "continueWithGoogle": "Continue with Google",
+    "signUpWithGoogle": "Sign up with Google",
+    "signInWithYandex": "Sign in with Yandex",
+    "signUpWithYandex": "Sign up with Yandex",
+    "signInWithTelegram": "Sign in with Telegram",
+    "signUpWithTelegram": "Sign up with Telegram",
+    "alreadyHaveAccount": "Already have an account?",
+    "signInHere": "Sign in here",
+    "dontHaveAccount": "Don't have an account yet?",
+    "signUpHere": "Sign up here",
+    "forgotPassword": "Forgot password?",
+    "rememberMe": "Remember me",
+    "resetPassword": "Reset password",
+    "resetPasswordDescription": "We'll send you a link to reset your password.",
+    "passwordResetLinkSent": "We've sent you a password reset link. Please check your email.",
+    "useDifferentEmail": "Use a different email",
+    "didntForgetPassword": "You didn't forget your password?",
+    "confirmPassword": "Confirm Password",
+    "acceptTerms": "I accept the",
+    "termsAndConditions": "Terms and Conditions",
+    "acceptTermsAgreement": "I accept the",
+    "userAgreement": "User Agreement",
+    "acceptPrivacyPolicy": "I accept the",
+    "privacyPolicy": "Privacy Policy",
+    "acceptMarketingEmails": "I agree to receive marketing emails",
+    "marketingPolicy": "Marketing Policy",
+    "termsRequired": "You must agree to the User Agreement",
+    "privacyRequired": "You must agree to the Privacy Policy",
+    "fieldRequired": "Please fill out this field",
+    "verifyEmail": "Verify Email",
+    "verificationCode": "Verification Code",
+    "verificationCodeSent": "We've sent a verification code to",
+    "verify": "Verify",
+    "resendCode": "Resend code",
+    "resendCodeIn": "Resend code in",
+    "backTo": "Back to"
+  },
+  "profile": {
+    "completeTitle": "Complete Your Profile",
+    "completeSubtitle": "Tell us about yourself",
+    "name": "Name",
+    "namePlaceholder": "Your name",
+    "nameRequired": "Name is required",
+    "username": "Username",
+    "usernamePlaceholder": "your_username",
+    "usernameRequired": "Username is required",
+    "usernameInvalid": "3-12 characters, lowercase letters and numbers only",
+    "usernameHint": "3-12 characters, English letters and numbers only",
+    "and": "and",
+    "continue": "Continue",
+    "completed": "Profile completed successfully!",
+    "updateError": "Failed to update profile"
+  },
+  "avatar": {
+    "completeTitle": "Complete Your Profile",
+    "subtitle": "Add a profile picture (optional)",
+    "uploadPhoto": "Upload Photo",
+    "skip": "Skip",
+    "completeSetup": "Complete Setup",
+    "uploaded": "Profile picture uploaded successfully",
+    "uploadError": "Failed to upload profile picture",
+    "invalidFile": "Please select an image file",
+    "fileTooLarge": "Image size should be less than 5MB"
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "toggle": "Toggle Theme"
+  },
+  "navigation": {
+    "home": "Home",
+    "dashboard": "Dashboard",
+    "settings": "Settings"
+  },
+  "common": {
+    "loading": "Loading...",
+    "welcomeBack": "Welcome back",
+    "submit": "Submit",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "edit": "Edit",
+    "comingSoon": "Coming Soon",
+    "back": "Back"
+  },
+  "toast": {
+    "logoutSuccess": "Logged out successfully",
+    "logoutError": "Failed to logout",
+    "linkCopied": "Link copied to clipboard",
+    "installComingSoon": "Install functionality coming soon"
+  },
+  "menu": {
+    "profile": "Profile",
+    "language": "Language",
+    "moreLanguagesInSettings": "More languages in Settings →",
+    "theme": "Theme",
+    "shareLinkWithFriends": "Share link with friends",
+    "upgradeToPlus": "Upgrade to Plus",
+    "viewPlans": "View Plans",
+    "installApp": "Install App"
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Manage your preferences",
+    "profile": {
+      "title": "Profile",
+      "subtitle": "Manage your profile information",
+      "name": "Name",
+      "username": "Username",
+      "email": "Email",
+      "edit": "Edit Profile",
+      "save": "Save Changes",
+      "saved": "Profile saved successfully",
+      "saveError": "Failed to save profile"
+    },
+    "subscription": {
+      "title": "Subscription",
+      "subtitle": "Manage your AI usage plan",
+      "free": "Free"
+    },
+    "language": {
+      "subtitle": "Select your preferred language"
+    },
+    "theme": {
+      "modeSubtitle": "Choose between light or dark mode",
+      "accentSubtitle": "Choose accent color for buttons"
+    },
+    "googleCalendar": {
+      "title": "Google Calendar",
+      "subtitle": "Sync your todos with Google Calendar",
+      "plusFeature": "Calendar sync is a Plus feature",
+      "socialProof": "Join 1,000+ users already using Plus"
+    },
+    "integrations": {
+      "title": "Integrations",
+      "notion": {
+        "description": "Sync tasks with Notion"
+      },
+      "telegram": {
+        "description": "Import tasks from Telegram messages"
+      }
+    },
+    "terms": {
+      "title": "Terms of Service",
+      "view": "View Terms"
+    },
+    "deleteAccount": {
+      "title": "Delete Account",
+      "subtitle": "Permanently delete your account",
+      "confirm": "Are you sure you want to delete your account? This action cannot be undone.",
+      "action": "Delete Account",
+      "confirmTitle": "Delete Account",
+      "confirmDescription": "Are you really sure you want to delete your account? This action cannot be undone.",
+      "typeWord": "Type \"delete\" to confirm",
+      "confirmButton": "Delete Account",
+      "wrongWord": "Please type the correct word to confirm",
+      "success": "Account deleted successfully",
+      "error": "Failed to delete account",
+      "reauthRequired": "Please sign in again to delete your account"
+    }
+  },
+  "calendar": {
+    "addTask": "Add Task",
+    "hideChat": "Hide Chat",
+    "showChat": "Show Chat",
+    "hideTasks": "Hide Tasks",
+    "showTasks": "Show Tasks",
+    "unscheduled": "Unscheduled",
+    "setTime": "Set time",
+    "enterTaskTitle": "Enter task title...",
+    "status": {
+      "todo": "To-do",
+      "todoShort": "Todo",
+      "inProgress": "In Progress",
+      "inProgressShort": "Doing",
+      "completed": "Completed",
+      "completedShort": "Done"
+    },
+    "delete": {
+      "title": "Delete Task",
+      "subtitle": "Are you sure you want to delete this task? This action cannot be undone.",
+      "dontShowAgain": "Don't show this again"
+    },
+    "modal": {
+      "date": "Date *",
+      "title": "Task Title *",
+      "time": "Time (optional)",
+      "titlePlaceholder": "Enter task title"
+    }
+  },
+  "chat": {
+    "title": "AI Assistant",
+    "newChat": "New Chat",
+    "historyTitle": "Chat History",
+    "noHistory": "No chat history yet",
+    "placeholder": "Create a task or ask about your schedule...",
+    "send": "Send",
+    "sending": "Sending...",
+    "welcome": "Hello, {{name}}",
+    "welcomeSubtitle": "Your AI-powered schedule management tool.",
+    "welcomeDescription": "Manage your tasks through natural conversation.",
+    "suggested": "SUGGESTED",
+    "models": {
+      "deepseekChat": "Fast",
+      "deepseekReasoner": "Smart",
+      "googleFlash": "Universal",
+      "googleFlashExp": "Experimental"
+    },
+    "suggestions": {
+      "summary": "Summarize today's progress and analyze my productivity",
+      "planWeek": "Help me plan this week",
+      "importantFocus": "Tell me the most important thing to focus on right now"
+    },
+    "errors": {
+      "cannotProcess": "Sorry, I could not process your request.",
+      "generic": "Sorry, I encountered an error. Please try again later."
+    }
+  },
+  "upgrade": {
+    "title": "Upgrade to Plus",
+    "subtitle": "Unlock all premium features",
+    "monthly": "Monthly",
+    "annually": "Annually",
+    "forever": "Forever",
+    "support": "Support Project",
+    "anyAmount": "from 1 ₽",
+    "perMonth": "/month",
+    "perYear": "/year",
+    "oneTime": "one-time",
+    "popular": "Popular",
+    "bestValue": "Best Value",
+    "save33": "Save 33% compared to monthly",
+    "payOnce": "Pay once, use forever",
+    "subscribe": "Subscribe",
+    "getLifetime": "Get Lifetime",
+    "active": "Active",
+    "expiresOn": "Expires on",
+    "cancelSubscription": "Cancel subscription",
+    "features": {
+      "title": "What's included in Plus:",
+      "unlimitedAI": {
+        "title": "Unlimited AI requests",
+        "description": "No daily limits on AI interactions"
+      },
+      "prioritySupport": {
+        "title": "Priority support",
+        "description": "Get help faster"
+      },
+      "integrations": {
+        "title": "Advanced integrations",
+        "description": "Gmail, Slack, Notion and more"
+      },
+      "lifetimeUpdates": "Lifetime updates & new features"
+    },
+    "trust": {
+      "securePayment": "Secure payment",
+      "cancelAnytime": "Cancel anytime",
+      "users": "1,000+ users"
+    }
+  },
+  "welcome": {
+    "title": "Welcome to LifeKPI",
+    "description1": "Your AI-powered calendar and task manager.",
+    "description2": "Manage your schedule through natural conversation.",
+    "cta": "Sign in to save your progress and unlock all features",
+    "startButton": "Get Started",
+    "legal": {
+      "text": "By signing in, you agree to our",
+      "and": "and"
+    }
+  }
+}
+

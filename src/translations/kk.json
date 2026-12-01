@@ -1,0 +1,76 @@
+{
+  "app": {
+    "name": "LifeKPI: AI Күнтізбе & Тапсырмалар",
+    "seo": {
+      "title": "ЖИ Күнтізбесі мен Тапсырмалар Жоспарлаушысы | LifeKPI — Ақылды Ұйымдастырушы",
+      "description": "LifeKPI — ақылды AI-күнтізбесі және тапсырмалар жоспарлаушысы. Дауыстық чат арқылы кестеңізді басқарыңыз, табиғи тілде тапсырмалар құрыңыз, оқиғаларды синхрондаңыз. Жасанды интеллектісі бар тегін ұйымдастырушы."
+    }
+  },
+  "auth": {
+    "login": "Кіру",
+    "register": "Тіркелу",
+    "email": "Электрондық пошта",
+    "password": "Құпия сөз",
+    "displayName": "Көрінетін аты",
+    "forgotPassword": "Құпия сөзді ұмыттыңыз ба?",
+    "resetPassword": "Құпия сөзді қалпына келтіру",
+    "resetPasswordDescription": "Біз сізге құпия сөзді қалпына келтіру сілтемесін жібереміз.",
+    "passwordResetLinkSent": "Біз сізге құпия сөзді қалпына келтіру сілтемесін жібердік. Электрондық поштаңызды тексеріңіз.",
+    "didntForgetPassword": "Құпия сөзді ұмытпадыңыз ба?",
+    "confirmPassword": "Құпия сөзді растау",
+    "acceptTerms": "Мен қабылдаймын",
+    "termsAndConditions": "Пайдаланушы келісімі",
+    "acceptPrivacyPolicy": "Мен деректерді өңдеуді қабылдаймын",
+    "privacyPolicy": "Құпиялылық саясаты",
+    "acceptMarketingEmails": "Мен жарнамалық және ақпараттық хабарламалар алуға келісемін",
+    "marketingPolicy": "Маркетинг саясаты",
+    "termsRequired": "Пайдаланушы келісімімен келісу керек",
+    "privacyRequired": "Құпиялылық саясатымен келісу керек",
+    "sendMagicLink": "Сиқырлы сілтеме жіберу",
+    "emailLinkDescription": "Біз сіздің электрондық поштаңызға кіру сілтемесін жібереміз.",
+    "emailVerification": "Электрондық поштаны растау",
+    "enterCode": "Растау кодын енгізіңіз",
+    "codeSent": "Біз сіздің электрондық поштаңызға растау кодын жібердік.",
+    "verify": "Растау",
+    "resendCode": "Кодты қайта жіберу",
+    "invalidCode": "Жарамсыз код",
+    "useDifferentEmail": "Басқа электрондық поштаны пайдалану",
+    "loginWithPassword": "Құпия сөзбен кіру",
+    "loginWithEmailLink": "Электрондық пошта сілтемесімен кіру",
+    "or": "немесе",
+    "dontHaveAccount": "Тіркелгіңіз жоқ па?",
+    "createAccount": "Тіркелгі құру",
+    "signInWithGoogle": "Google арқылы кіру",
+    "signUpWithGoogle": "Google арқылы тіркелу",
+    "signInWithYandex": "Яндекс арқылы кіру",
+    "signUpWithYandex": "Яндекс арқылы тіркелу",
+    "signInWithTelegram": "Telegram арқылы кіру",
+    "signUpWithTelegram": "Telegram арқылы тіркелу",
+    "alreadyHaveAccount": "Тіркелгіңіз бар ма?",
+    "signIn": "Кіру"
+  },
+  "navigation": {
+    "dashboard": "Басқару панелі",
+    "users": "Пайдаланушылар",
+    "account": "Тіркелгі",
+    "projects": "Жобалар",
+    "calendar": "Күнтізбе",
+    "documentation": "Құжаттама"
+  },
+  "common": {
+    "loading": "Жүктелуде...",
+    "error": "Қате",
+    "success": "Сәтті",
+    "cancel": "Болдырмау",
+    "save": "Сақтау",
+    "delete": "Жою",
+    "edit": "Өңдеу",
+    "search": "Іздеу"
+  },
+  "theme": {
+    "toggle": "Тақырыпты ауыстыру",
+    "light": "Жарық",
+    "dark": "Қараңғы"
+  }
+}
+

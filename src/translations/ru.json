@@ -1,0 +1,303 @@
+{
+  "app": {
+    "name": "LifeKPI — AI Календарь & Задачи",
+    "seo": {
+      "title": "ИИ Календарь и Планировщик Задач | LifeKPI — Умный Органайзер",
+      "description": "LifeKPI — умный AI-календарь и планировщик задач. Управляй расписанием через чат, создавай задачи естественным языком, синхронизируй события. Бесплатный органайзер с искусственным интеллектом."
+    }
+  },
+  "auth": {
+    "login": "Войти",
+    "register": "Регистрация",
+    "email": "Электронная почта",
+    "password": "Пароль",
+    "displayName": "Отображаемое имя",
+    "logout": "Выйти",
+    "loginSuccess": "Успешный вход",
+    "registerSuccess": "Регистрация успешна",
+    "loginError": "Ошибка входа",
+    "registerError": "Ошибка регистрации",
+    "loginWithPassword": "Войти с паролем",
+    "loginWithEmailLink": "Войти по ссылке из email",
+    "sendMagicLink": "Отправить ссылку",
+    "magicLinkSent": "Проверьте почту для получения ссылки для входа",
+    "quotaExceeded": "Превышен дневной лимит отправки email. Попробуйте завтра или войдите через Google.",
+    "or": "или",
+    "checkEmail": "Проверьте почту",
+    "emailLinkDescription": "Мы отправим вам ссылку для входа без пароля",
+    "confirmEmail": "Пожалуйста, подтвердите ваш email для завершения входа",
+    "completingSignIn": "Завершение входа...",
+    "signInWithGoogle": "Войти через Google",
+    "continueWithGoogle": "Продолжить с Google",
+    "signUpWithGoogle": "Зарегистрироваться через Google",
+    "signInWithYandex": "Войти через Яндекс",
+    "signUpWithYandex": "Зарегистрироваться через Яндекс",
+    "signInWithTelegram": "Войти через Telegram",
+    "signUpWithTelegram": "Зарегистрироваться через Telegram",
+    "alreadyHaveAccount": "Уже есть аккаунт?",
+    "signInHere": "Войти здесь",
+    "dontHaveAccount": "Еще нет аккаунта?",
+    "signUpHere": "Зарегистрироваться здесь",
+    "forgotPassword": "Забыли пароль?",
+    "rememberMe": "Запомнить меня",
+    "resetPassword": "Сброс пароля",
+    "resetPasswordDescription": "Мы отправим вам ссылку для сброса пароля.",
+    "passwordResetLinkSent": "Мы отправили вам ссылку для сброса пароля. Пожалуйста, проверьте вашу почту.",
+    "useDifferentEmail": "Использовать другой email",
+    "didntForgetPassword": "Вы не забыли пароль?",
+    "confirmPassword": "Подтвердите пароль",
+    "acceptTerms": "Я принимаю",
+    "termsAndConditions": "Условия использования",
+    "acceptTermsAgreement": "Принимаю",
+    "userAgreement": "Пользовательским соглашением",
+    "acceptPrivacyPolicy": "Принимаю",
+    "privacyPolicy": "Политикой конфиденциальности",
+    "acceptMarketingEmails": "Согласен получать рассылки",
+    "marketingPolicy": "Политике рассылок",
+    "termsRequired": "Вы должны согласиться с Пользовательским соглашением",
+    "privacyRequired": "Вы должны согласиться с Политикой конфиденциальности",
+    "fieldRequired": "Пожалуйста, заполните это поле",
+    "verifyEmail": "Подтверждение email",
+    "verificationCode": "Код подтверждения",
+    "verificationCodeSent": "Мы отправили код подтверждения на",
+    "verify": "Подтвердить",
+    "resendCode": "Отправить код снова",
+    "resendCodeIn": "Отправить код снова через",
+    "backTo": "Вернуться к"
+  },
+  "profile": {
+    "completeTitle": "Завершите свой профиль",
+    "completeSubtitle": "Расскажите о себе",
+    "name": "Имя",
+    "namePlaceholder": "Ваше имя",
+    "nameRequired": "Имя обязательно",
+    "username": "Имя пользователя",
+    "usernamePlaceholder": "ваш_username",
+    "usernameRequired": "Имя пользователя обязательно",
+    "usernameInvalid": "3-12 символов, только английские буквы и цифры",
+    "usernameHint": "3-12 символов, только английские буквы и цифры",
+    "and": "и",
+    "continue": "Продолжить",
+    "completed": "Профиль успешно завершен!",
+    "updateError": "Не удалось обновить профиль"
+  },
+  "avatar": {
+    "completeTitle": "Завершите свой профиль",
+    "subtitle": "Добавьте фото профиля (необязательно)",
+    "uploadPhoto": "Загрузить фото",
+    "skip": "Пропустить",
+    "completeSetup": "Завершить настройку",
+    "uploaded": "Фото профиля успешно загружено",
+    "uploadError": "Не удалось загрузить фото профиля",
+    "invalidFile": "Пожалуйста, выберите файл изображения",
+    "fileTooLarge": "Размер изображения должен быть менее 5MB"
+  },
+  "theme": {
+    "light": "Светлая",
+    "dark": "Тёмная",
+    "toggle": "Переключить тему"
+  },
+  "navigation": {
+    "home": "Главная",
+    "dashboard": "Дашборд",
+    "settings": "Настройки"
+  },
+  "common": {
+    "loading": "Загрузка...",
+    "welcomeBack": "С возвращением",
+    "submit": "Отправить",
+    "cancel": "Отмена",
+    "save": "Сохранить",
+    "delete": "Удалить",
+    "edit": "Редактировать",
+    "comingSoon": "Скоро",
+    "back": "Назад"
+  },
+  "toast": {
+    "logoutSuccess": "Вы успешно вышли",
+    "logoutError": "Не удалось выйти",
+    "linkCopied": "Ссылка скопирована в буфер обмена",
+    "installComingSoon": "Установка будет доступна скоро"
+  },
+  "menu": {
+    "profile": "Профиль",
+    "language": "Язык",
+    "moreLanguagesInSettings": "Больше языков в настройках →",
+    "theme": "Тема",
+    "shareLinkWithFriends": "Поделиться с друзьями",
+    "upgradeToPlus": "Перейти на Plus",
+    "viewPlans": "Посмотреть тарифы",
+    "installApp": "Установить приложение"
+  },
+  "settings": {
+    "title": "Настройки",
+    "subtitle": "Управляйте предпочтениями",
+    "profile": {
+      "title": "Профиль",
+      "subtitle": "Управляйте информацией профиля",
+      "name": "Имя",
+      "username": "Имя пользователя",
+      "email": "Email",
+      "edit": "Редактировать профиль",
+      "save": "Сохранить изменения",
+      "saved": "Профиль успешно сохранен",
+      "saveError": "Не удалось сохранить профиль"
+    },
+    "subscription": {
+      "title": "Подписка",
+      "subtitle": "Управляйте планом использования AI",
+      "free": "Бесплатно"
+    },
+    "language": {
+      "subtitle": "Выберите предпочитаемый язык"
+    },
+    "theme": {
+      "modeSubtitle": "Выберите светлую или тёмную тему",
+      "accentSubtitle": "Выберите акцентный цвет кнопок"
+    },
+    "googleCalendar": {
+      "title": "Google Календарь",
+      "subtitle": "Синхронизируйте задачи с Google Календарем",
+      "plusFeature": "Синхронизация календаря доступна в Plus",
+      "socialProof": "1 000+ пользователей уже на Plus"
+    },
+    "integrations": {
+      "title": "Интеграции",
+      "notion": {
+        "description": "Синхронизация задач с Notion"
+      },
+      "telegram": {
+        "description": "Импорт задач из сообщений Telegram"
+      }
+    },
+    "terms": {
+      "title": "Условия использования",
+      "view": "Пользовательское соглашение"
+    },
+    "deleteAccount": {
+      "title": "Удалить аккаунт",
+      "subtitle": "Удалить аккаунт навсегда",
+      "confirm": "Вы уверены, что хотите удалить аккаунт? Это действие нельзя отменить.",
+      "action": "Удалить аккаунт",
+      "confirmTitle": "Удалить аккаунт",
+      "confirmDescription": "Вы действительно хотите удалить аккаунт? Это действие нельзя отменить.",
+      "typeWord": "Введите \"удалить\" для подтверждения",
+      "confirmButton": "Удалить аккаунт",
+      "wrongWord": "Пожалуйста, введите правильное слово для подтверждения",
+      "success": "Аккаунт успешно удален",
+      "error": "Не удалось удалить аккаунт",
+      "reauthRequired": "Пожалуйста, войдите снова для удаления аккаунта"
+    }
+  },
+  "calendar": {
+    "addTask": "Добавить задачу",
+    "hideChat": "Скрыть чат",
+    "showChat": "Показать чат",
+    "hideTasks": "Скрыть задачи",
+    "showTasks": "Показать задачи",
+    "unscheduled": "Без даты",
+    "setTime": "Указать время",
+    "enterTaskTitle": "Введите название задачи...",
+    "status": {
+      "todo": "К выполнению",
+      "todoShort": "Начать",
+      "inProgress": "В работе",
+      "inProgressShort": "Работа",
+      "completed": "Готово",
+      "completedShort": "Готово"
+    },
+    "delete": {
+      "title": "Удалить задачу",
+      "subtitle": "Вы уверены, что хотите удалить эту задачу? Это действие нельзя отменить.",
+      "dontShowAgain": "Больше не показывать"
+    },
+    "modal": {
+      "date": "Дата *",
+      "title": "Название задачи *",
+      "time": "Время (необязательно)",
+      "titlePlaceholder": "Введите название задачи"
+    }
+  },
+  "chat": {
+    "title": "AI Помощник",
+    "newChat": "Новый чат",
+    "historyTitle": "История чатов",
+    "noHistory": "История чатов пока пуста",
+    "placeholder": "Создайте задачу или спросите о расписании...",
+    "send": "Отправить",
+    "sending": "Отправка...",
+    "welcome": "Привет, {{name}}",
+    "welcomeSubtitle": "Твой AI-помощник для управления расписанием.",
+    "welcomeDescription": "Управляй задачами через естественное общение.",
+    "suggested": "РЕКОМЕНДУЕМЫЕ",
+    "models": {
+      "deepseekChat": "Быстрый",
+      "deepseekReasoner": "Умный",
+      "googleFlash": "Универсальный",
+      "googleFlashExp": "Экспериментальный"
+    },
+    "suggestions": {
+      "summary": "Подведи итоги за сегодня и проанализируй мою продуктивность",
+      "planWeek": "Помоги мне спланировать эту неделю",
+      "importantFocus": "Скажи, на чем важнее всего сосредоточиться прямо сейчас"
+    },
+    "errors": {
+      "cannotProcess": "Извините, не удалось обработать запрос.",
+      "generic": "Произошла ошибка. Попробуйте позже."
+    }
+  },
+  "upgrade": {
+    "title": "Перейти на Plus",
+    "subtitle": "Разблокируйте все премиум функции",
+    "monthly": "Ежемесячно",
+    "annually": "Ежегодно",
+    "forever": "Навсегда",
+    "support": "Поддержать проект",
+    "anyAmount": "от 1 ₽",
+    "perMonth": "/месяц",
+    "perYear": "/год",
+    "oneTime": "единоразово",
+    "popular": "Популярный",
+    "bestValue": "Лучшее предложение",
+    "save33": "Экономия 33% по сравнению с ежемесячным",
+    "payOnce": "Заплатите один раз, используйте навсегда",
+    "subscribe": "Подписаться",
+    "getLifetime": "Получить навсегда",
+    "active": "Активен",
+    "expiresOn": "Действует до",
+    "cancelSubscription": "Отменить подписку",
+    "features": {
+      "title": "Что входит в Plus:",
+      "unlimitedAI": {
+        "title": "Неограниченные AI запросы",
+        "description": "Без дневных лимитов на взаимодействие с AI"
+      },
+      "prioritySupport": {
+        "title": "Приоритетная поддержка",
+        "description": "Получайте помощь быстрее"
+      },
+      "integrations": {
+        "title": "Расширенные интеграции",
+        "description": "Gmail, Slack, Notion и другие"
+      },
+      "lifetimeUpdates": "Пожизненные обновления и новые функции"
+    },
+    "trust": {
+      "securePayment": "Безопасная оплата",
+      "cancelAnytime": "Отмена в любое время",
+      "users": "1 000+ пользователей"
+    }
+  },
+  "welcome": {
+    "title": "Добро пожаловать в LifeKPI",
+    "description1": "Ваш AI-календарь и планировщик задач.",
+    "description2": "Управляйте расписанием через естественное общение.",
+    "cta": "Войдите, чтобы сохранить прогресс и разблокировать все функции",
+    "startButton": "Начать",
+    "legal": {
+      "text": "Входя в систему, вы соглашаетесь с нашими",
+      "and": "и"
+    }
+  }
+}
+
