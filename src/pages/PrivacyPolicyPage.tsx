@@ -1,48 +1,12 @@
-import { LegalPageShell } from '@/components/layout/LegalPageShell';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { LEGAL } from '@/config/legal';
-
 export function PrivacyPolicyPage() {
   const { language } = useLanguage();
-  const isRu = language === 'ru';
-
-  return (
-    <LegalPageShell title={isRu ? 'Политика конфиденциальности' : 'Privacy Policy'}>
-      <p>
-        {isRu
-          ? 'Шаблон политики. Уточните у юриста, какие данные вы обрабатываете (email, имя, платежи, cookies и т.д.).'
-          : 'Template policy. Please review with a lawyer and list the actual data you process.'}
-      </p>
-
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mt-8">
-        {isRu ? 'Оператор' : 'Controller'}
-      </h2>
-      <p>
-        {LEGAL.seller.entityType}
-        <br />
-        {isRu ? 'Контакт' : 'Contact'}: {LEGAL.contacts.email}
-      </p>
-
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mt-8">
-        {isRu ? 'Какие данные собираем' : 'What data we collect'}
-      </h2>
-      <ul className="list-disc pl-5">
-        <li>{isRu ? 'Данные аккаунта (email/имя).' : 'Account data (email/name).'}</li>
-        <li>{isRu ? 'Технические данные (IP, cookies, device).' : 'Technical data (IP, cookies, device).'}</li>
-        <li>{isRu ? 'Платежные данные обрабатывает платежный провайдер.' : 'Payment data is processed by the payment provider.'}</li>
-      </ul>
-
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mt-8">
-        {isRu ? 'Цели обработки' : 'Purposes'}
-      </h2>
-      <ul className="list-disc pl-5">
-        <li>{isRu ? 'Предоставление доступа к сервису.' : 'Providing access to the service.'}</li>
-        <li>{isRu ? 'Поддержка пользователей.' : 'User support.'}</li>
-        <li>{isRu ? 'Безопасность и предотвращение злоупотреблений.' : 'Security and abuse prevention.'}</li>
-      </ul>
-    </LegalPageShell>
-  );
+  const ru = language === 'ru';
+  return <main className="mx-auto max-w-2xl p-6 text-gray-900 dark:text-gray-100">
+    <Link to="/" className="text-blue-600 underline">{ru ? 'Вернуться к календарю' : 'Back to calendar'}</Link>
+    <h1 className="mt-8 text-3xl font-semibold">{ru ? 'Данные и конфиденциальность' : 'Data and privacy'}</h1>
+    <p className="mt-5">{ru ? 'Задачи, чаты, настройки и ключи API хранятся в этом браузере. При очистке данных сайта они могут быть удалены; между устройствами данные не синхронизируются.' : 'Tasks, chats, settings and API keys are stored in this browser. Clearing site data can delete them; they are not synced across devices.'}</p>
+    <p className="mt-4">{ru ? 'При использовании ИИ сообщение и необходимый контекст задач отправляются выбранному провайдеру. Ключ хранится в браузере без шифрования и доступен скриптам сайта и расширениям, имеющим доступ к странице.' : 'When you use AI, your message and relevant task context are sent to the selected provider. Your key is stored unencrypted in the browser and can be accessed by site scripts and extensions with page access.'}</p>
+  </main>;
 }
-
-
-

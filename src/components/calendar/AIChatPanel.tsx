@@ -4,8 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
-import { useAuth } from '@/contexts/AuthContext';
-import { useAuthModal } from '@/contexts/AuthModalContext';
+import { LOCAL_USER } from '@/services/localIdentity';
 import { getAccentGroupHoverClasses, getAccentChatMessageClasses, getAccentTextBaseClasses, getAccentFocusRingClasses, getAccentTextClasses } from '@/utils/theme';
 import { parseTaskCommand, formatDateForResponse } from '@/utils/taskParser';
 import { getUserChats, saveChat, deleteChat, type ChatHistory, type ChatMessage } from '@/services/chats';
@@ -13,7 +12,6 @@ import { checkRateLimit, recordMessage, getMessagesRemaining } from '@/services/
 import { callAI } from '@/services/aiApi';
 import type { TaskStatus, UserTask } from '@/services/tasks';
 import { loadTasksFromCache } from '@/services/tasks';
-import { getUserProfile } from '@/services/profile';
 import { today, getLocalTimeZone, isSameDay, startOfWeek, CalendarDate } from '@internationalized/date';
 import toast from 'react-hot-toast';
 import { UpgradeModal } from '@/components/layout/UpgradeModal';
@@ -27,9 +25,8 @@ interface AIChatPanelProps {
 export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdateTaskRef }) => {
   const { t, language } = useLanguage();
   const { accentColor } = useTheme();
-  const { user } = useAuth();
-  const { requireAuth } = useAuthModal();
-  
+  const user = LOCAL_USER;
+
   const localeMap: Record<string, string> = {
     en: 'en-US',
     ru: 'ru-RU',
@@ -37,43 +34,15 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
   const locale = localeMap[language] || 'ru-RU';
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
-  
+
   // Состояние для модального окна подтверждения удаления
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [chatToDelete, setChatToDelete] = useState<string | null>(null);
   const [dontShowAgain, setDontShowAgain] = useState(false);
-  
+
   // Получаем имя пользователя из профиля или используем fallback
   const [userName, setUserName] = useState<string>('User');
-  
-  // Загружаем имя пользователя из профиля
-  useEffect(() => {
-    const loadUserName = async () => {
-      if (!user?.uid) {
-        setUserName('User');
-        return;
-      }
-      
-      try {
-        const profile = await getUserProfile(user.uid);
-        if (profile?.displayName) {
-          setUserName(profile.displayName);
-        } else if (user?.displayName) {
-          setUserName(user.displayName);
-        } else if (user?.email) {
-          setUserName(user.email.split('@')[0]);
-        } else {
-          setUserName('User');
-        }
-      } catch (error) {
-        // Fallback на данные из auth
-        setUserName(user?.displayName || user?.email?.split('@')[0] || 'User');
-      }
-    };
-    
-    loadUserName();
-  }, [user?.uid, user?.displayName, user?.email]);
-  
+
   const [chatHistory, setChatHistory] = useState<ChatHistory[]>([]);
   // Текущий активный чат
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
@@ -84,7 +53,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  
+
   // Загружаем чаты из Firestore при монтировании и при изменении пользователя
   useEffect(() => {
     if (!user?.uid) {
@@ -115,7 +84,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
 
 
   // Функция для сохранения чата в Firestore
-  const saveChatToFirestore = async (chat: ChatHistory) => {
+  const saveLocalChat = async (chat: ChatHistory) => {
     if (!user?.uid) {
       // Не сохраняем чат, если пользователь не авторизован
       return;
@@ -124,23 +93,24 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
       await saveChat(user.uid, chat);
     } catch (error) {
       // Игнорируем ошибки сохранения, чтобы не прерывать работу UI
-      console.error('Failed to save chat to Firestore:', error);
+      console.error('Failed to save chat locally:', error);
+      toast.error(language === 'ru' ? 'Не удалось сохранить чат в браузере.' : 'Could not save the chat in this browser.');
     }
   };
 
   // Функция для удаления чата
   const handleDeleteChat = async (chatId: string) => {
     if (!user?.uid) return;
-    
+
     // Оптимистичное обновление - сразу удаляем из UI
     setChatHistory((prev) => prev.filter((chat) => chat.id !== chatId));
-    
+
     // Если удалили текущий чат, очищаем сообщения
     if (currentChatId === chatId) {
       setMessages([]);
       setCurrentChatId(null);
     }
-    
+
     // Синхронизируем с Firestore в фоне
     try {
       await deleteChat(user.uid, chatId);
@@ -160,15 +130,15 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
   // Обработчик подтверждения удаления
   const handleConfirmDelete = () => {
     if (!chatToDelete) return;
-    
+
     // Если чекбокс включен, сохраняем настройку
     if (dontShowAgain) {
       localStorage.setItem('skipDeleteChatConfirm', 'true');
     }
-    
+
     // Удаляем чат
     handleDeleteChat(chatToDelete);
-    
+
     // Закрываем модальное окно и сбрасываем состояние
     setIsDeleteConfirmOpen(false);
     setChatToDelete(null);
@@ -199,10 +169,10 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
       return [chat, ...without].slice(0, 10);
     });
 
-    await saveChatToFirestore(chat);
+    await saveLocalChat(chat);
     return chatId;
   };
-  
+
   // Проверяем, показывать ли приветственный экран (нет сообщений или только приветственное)
   const showWelcome = messages.length === 0;
   const [inputValue, setInputValue] = useState('');
@@ -264,15 +234,15 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
 
     // Сбрасываем высоту, чтобы получить правильный scrollHeight
     textarea.style.height = 'auto';
-    
+
     // Устанавливаем максимальную высоту (примерно 6 строк)
     const maxHeight = 150; // примерно 6 строк по 25px
     const minHeight = 84; // минимальная высота (3 строки)
-    
+
     // Вычисляем новую высоту
     const newHeight = Math.min(Math.max(textarea.scrollHeight, minHeight), maxHeight);
     textarea.style.height = `${newHeight}px`;
-    
+
     // Если текст превышает максимальную высоту, включаем скролл
     if (textarea.scrollHeight > maxHeight) {
       textarea.style.overflowY = 'auto';
@@ -382,16 +352,16 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
     // Также учитываем конструкции типа "Не забудь про задачу": "Не забудь про задачу на четверг"
     const createTaskKeywords3 = /(?:не\s+забудь|забудь)\s+(?:про\s+)?(?:задачу|задач|task)/i;
     const isCreateCommand = createTaskKeywords1.test(text) || createTaskKeywords2.test(text) || createTaskKeywords3.test(text);
-    console.log('[parseUpdateCommand] Checking create task keywords:', text);
-    console.log('[parseUpdateCommand] Pattern 1 result:', createTaskKeywords1.test(text));
-    console.log('[parseUpdateCommand] Pattern 2 result:', createTaskKeywords2.test(text));
-    console.log('[parseUpdateCommand] Pattern 3 result:', createTaskKeywords3.test(text));
-    console.log('[parseUpdateCommand] Final result:', isCreateCommand);
+
+
+
+
+
     if (isCreateCommand) {
-      console.log('[parseUpdateCommand] Detected create task command, returning null');
+
       return null;
     }
-    
+
     // Вспомогательная функция для очистки названия задачи от дат
     const cleanTaskTitle = (title: string): string => {
       return title
@@ -401,7 +371,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
         .replace(/\s+на\s+другой/gi, '')
         .trim();
     };
-    
+
     // Сначала проверяем команды переноса на другую дату (они более специфичны)
     // "перенеси задачу X с 21 декабря на 20 декабря" или "перенеси задачу X на 20 декабря"
     // Поддерживаем кавычки: "перенеси задачу "зарядка" с 21 декабря на 20 декабря"
@@ -411,12 +381,12 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
       let taskTitle = dateMoveMatch[2]?.trim();
       const dayStr = dateMoveMatch[3];
       const monthStr = dateMoveMatch[4];
-      
+
       if (taskTitle && dayStr && monthStr) {
         // Очищаем название от дат и лишних слов
         taskTitle = cleanTaskTitle(taskTitle);
         if (!taskTitle) return null;
-        
+
         const day = parseInt(dayStr, 10);
         const monthNames: Record<string, number> = {
           'января': 1, 'февраля': 2, 'марта': 3, 'апреля': 4, 'мая': 5, 'июня': 6,
@@ -430,7 +400,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
         }
       }
     }
-    
+
     // Паттерны для изменения статуса
     const statusPatterns = [
       // "отметь задачу X как выполненную"
@@ -442,7 +412,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
       // "X выполнена"
       /["']?([^"']+?)["']?\s+(?:выполненн?|завершенн?|готов|done|completed|finished)/i,
     ];
-    
+
     // Паттерны для изменения времени
     const timePatterns = [
       // "поставь задаче X время 15:00"
@@ -453,29 +423,29 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
       // Этот паттерн будет проверяться только после проверки createTaskKeywordsBeforeTime
       /(?:задача|задач|task)\s*["']?([^"']+?)["']?\s+(?:в|на)\s+(\d{1,2}:\d{2})/i,
     ];
-    
+
     // Проверяем паттерны статуса
     for (const pattern of statusPatterns) {
       const match = text.match(pattern);
       if (match) {
         let taskTitle = match[1]?.trim();
         if (!taskTitle) continue;
-        
+
         // Очищаем название от дат
         taskTitle = cleanTaskTitle(taskTitle);
         if (!taskTitle) continue;
-        
+
         // Определяем статус из текста
         const statusText = match[0].toLowerCase();
         let status: TaskStatus | undefined;
-        
-        if (statusText.includes('выполнен') || statusText.includes('завершен') || statusText.includes('готов') || 
+
+        if (statusText.includes('выполнен') || statusText.includes('завершен') || statusText.includes('готов') ||
             statusText.includes('done') || statusText.includes('completed') || statusText.includes('finished')) {
           status = 'completed';
-        } else if (statusText.includes('в процессе') || statusText.includes('в работе') || 
+        } else if (statusText.includes('в процессе') || statusText.includes('в работе') ||
                    statusText.includes('in progress')) {
           status = 'in-progress';
-        } else if (statusText.includes('к выполнению') || statusText.includes('к делу') || 
+        } else if (statusText.includes('к выполнению') || statusText.includes('к делу') ||
                    statusText.includes('todo')) {
           status = 'todo';
         } else if (statusText.includes('другой') || statusText.includes('следующий')) {
@@ -483,13 +453,13 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
           // Фактическое переключение будет сделано в updateTaskByTitle на основе текущего статуса
           return { taskTitle, updates: { status: 'todo' as TaskStatus } }; // Маркер для переключения
         }
-        
+
         if (status) {
           return { taskTitle, updates: { status } };
         }
       }
     }
-    
+
     // Проверяем паттерны времени
     // ВАЖНО: перед проверкой паттернов времени еще раз проверяем, не является ли это командой создания
     // Это нужно, потому что паттерн времени может сработать раньше проверки createTaskKeywords
@@ -500,10 +470,10 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
     // Также учитываем конструкции типа "Не забудь про задачу": "Не забудь про задачу на четверг"
     const createTaskKeywordsBeforeTime3 = /(?:не\s+забудь|забудь)\s+(?:про\s+)?(?:задачу|задач|task)/i;
     if (createTaskKeywordsBeforeTime1.test(text) || createTaskKeywordsBeforeTime2.test(text) || createTaskKeywordsBeforeTime3.test(text)) {
-      console.log('[parseUpdateCommand] Detected create task command before time patterns, returning null');
+
       return null;
     }
-    
+
     for (const pattern of timePatterns) {
       const match = text.match(pattern);
       if (match) {
@@ -512,14 +482,14 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
         if (taskTitle && time) {
           // Дополнительная проверка: если название задачи содержит слова "на" или "в" с днем недели или датой, это скорее всего команда создания
           if (taskTitle.match(/\b(?:на|в)\s+(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье|\d{1,2}\s+(?:декабря|января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря))/i)) {
-            console.log('[parseUpdateCommand] Task title contains date, likely a create command, returning null');
+
             return null;
           }
           return { taskTitle, updates: { time } };
         }
       }
     }
-    
+
     return null;
   };
 
@@ -529,7 +499,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
    */
   const isPlanningRelated = (text: string): boolean => {
     const lowerText = text.toLowerCase().trim();
-    
+
     // Разрешаем приветственные и вежливые сообщения
     const greetingPatterns = [
       /^(привет|приветствую|здравствуй|здравствуйте|hi|hello|hey)$/i,
@@ -540,14 +510,14 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
       /^(хорошо|отлично|ok|okay|good|great)$/i,
       /^(помоги|помощь|help)$/i,
     ];
-    
+
     // Проверяем, является ли сообщение приветственным
     for (const pattern of greetingPatterns) {
       if (pattern.test(lowerText)) {
         return true;
       }
     }
-    
+
     // Разрешённые ключевые слова (планирование, задачи, события, продуктивность)
     const allowedKeywords = [
       // Планирование
@@ -567,7 +537,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
       // Помощь в планировании
       'совет', 'advice', 'рекоменд', 'recommend',
     ];
-    
+
     // Запрещённые ключевые слова (не связанные с планированием)
     const forbiddenKeywords = [
       // Математика и примеры
@@ -583,27 +553,27 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
       // Другие нерелевантные темы
       'переведи', 'translate', 'стих', 'poem', 'история', 'history',
     ];
-    
+
     // Проверяем запрещённые ключевые слова
     for (const keyword of forbiddenKeywords) {
       if (lowerText.includes(keyword)) {
         return false;
       }
     }
-    
+
     // Проверяем разрешённые ключевые слова
     for (const keyword of allowedKeywords) {
       if (lowerText.includes(keyword)) {
         return true;
       }
     }
-    
+
     // Если нет явных ключевых слов, но есть упоминания дат/времени - разрешаем
     const hasDateOrTime = /\b(сегодня|завтра|послезавтра|today|tomorrow|\d{1,2}[./]\d{1,2}|в\s+\d+|at\s+\d+)\b/i.test(text);
     if (hasDateOrTime) {
       return true;
     }
-    
+
     // По умолчанию отклоняем, если нет явных признаков связи с планированием
     return false;
   };
@@ -612,23 +582,20 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
     if (!inputValue.trim() || isLoading) return;
 
     const userInput = inputValue.trim();
-    console.log('[AIChatPanel] handleSend called with:', userInput);
+
 
     // Guests can view the UI, but any action requires auth
-    if (!requireAuth('register')) {
-      console.log('[AIChatPanel] Auth check failed');
-      return;
-    }
+
 
     // ВАЖНО: Проверяем лимит модели ПЕРЕД любыми действиями (создание задач, обновление задач, AI запросы)
     const modelLimitCheck = await checkRateLimit(userInput.length, user?.uid, selectedModel, language);
     if (!modelLimitCheck.allowed) {
       // Проверяем, это действительно лимит модели (а не дневной лимит)
       const limitCheckWithoutModel = await checkRateLimit(userInput.length, user?.uid, undefined, language);
-      const isModelLimit = modelLimitCheck.reason?.toLowerCase().includes('model') || 
+      const isModelLimit = modelLimitCheck.reason?.toLowerCase().includes('model') ||
                           modelLimitCheck.reason?.toLowerCase().includes('модел') ||
                           (limitCheckWithoutModel.allowed && !modelLimitCheck.allowed);
-      
+
       if (isModelLimit) {
         // Это лимит модели - показываем сообщение от ассистента
         const userMessage: ChatMessage = {
@@ -638,16 +605,16 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
         };
         setMessages((prev) => [...prev, userMessage]);
         setInputValue('');
-        
+
         const limitMessage: ChatMessage = {
           id: genId(),
           role: 'assistant',
-          content: modelLimitCheck.reason || (language === 'ru' 
+          content: modelLimitCheck.reason || (language === 'ru'
             ? 'Лимит исчерпан для этой модели (5 запросов всего). Попробуйте другую модель или [перейдите на Plus](#upgrade-to-plus).'
             : 'Limit reached for this model (5 requests total). Try another model or [upgrade to Plus](#upgrade-to-plus).'),
         };
         setMessages((prev) => [...prev, limitMessage]);
-        
+
         // Сохраняем сообщение асинхронно
         const baseMessages = [...messages, userMessage];
         upsertChat({
@@ -655,7 +622,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
           preview: userInput.slice(0, 50),
           messages: [...baseMessages, limitMessage],
         }).catch(console.error);
-        
+
         return;
       }
       // Если это не лимит модели, продолжаем обычную обработку
@@ -665,29 +632,28 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
     // Ищем любое из ключевых слов (более гибкий поиск)
     // Расширенный список: задача, запланировать, поставить, напоминание, напоминалка, напомни, запиши, необходимо, прошу, сделай, не забудь
     const hasTaskKeyword = /(задача|task|добавь|создай|добавить|создать|add|create|запланир|планирую|планируешь|планирует|планируют|постав|напоминани|напомни|запиши|записать|необходимо|прошу|пожалуйста|сделай|сделать|не\s+забудь|забудь\s+про|назначена|назначен|назначено|хочу|хотеть)/i.test(userInput);
-    console.log('[AIChatPanel] hasTaskKeyword:', hasTaskKeyword, 'for input:', userInput);
-    
+
+
     // Получаем текущую дату и время для правильной обработки относительных дат
     const currentDate = new Date();
-    
+
     // Проверяем команды обновления задачи
     const updateCommand = parseUpdateCommand(userInput);
-    console.log('[AIChatPanel] updateCommand:', updateCommand);
-    
+
+
     // Проверяем лимиты ПЕРЕД отправкой (кроме команд создания/обновления задач)
     // Парсим задачу один раз, чтобы не делать это дважды
     const parsedTaskBeforeCheck = parseTaskCommand(userInput, currentDate);
-    console.log('[AIChatPanel] parsedTaskBeforeCheck:', parsedTaskBeforeCheck);
-    
+
+
     // Если распознана дата, это тоже задача (даже без ключевых слов)
-    const hasDate = parsedTaskBeforeCheck?.date !== undefined && parsedTaskBeforeCheck?.date !== null;
-    console.log('[AIChatPanel] hasDate:', hasDate);
+
     if (!parsedTaskBeforeCheck?.date && !updateCommand) {
       // Только для обычных AI-запросов проверяем лимиты
       // Проверяем дневной лимит и другие ограничения (но не лимит модели - его проверим позже)
       const limitCheckWithoutModel = await checkRateLimit(userInput.length, user?.uid, undefined, language);
       const modelLimitCheck = await checkRateLimit(userInput.length, user?.uid, selectedModel, language);
-      
+
       if (!limitCheckWithoutModel.allowed) {
         // Если проверка без модели не прошла, но проверка с моделью прошла - значит это не лимит модели
         // Блокируем отправку только если это не лимит модели
@@ -697,7 +663,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
         }
         // Если обе проверки не прошли, проверяем причину
         // Если причина содержит "model" или "модел" - это лимит модели, разрешаем отправку
-        const isModelLimit = modelLimitCheck.reason?.toLowerCase().includes('model') || 
+        const isModelLimit = modelLimitCheck.reason?.toLowerCase().includes('model') ||
                             modelLimitCheck.reason?.toLowerCase().includes('модел') ||
                             (limitCheckWithoutModel.reason !== modelLimitCheck.reason);
         if (!isModelLimit) {
@@ -739,55 +705,55 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
       // БЫСТРАЯ ОБРАБОТКА: проверяем команды обновления задачи (статус или время)
       if (updateCommand && onUpdateTaskRef?.current) {
         const success = await onUpdateTaskRef.current(updateCommand.taskTitle, updateCommand.updates);
-        
+
         setIsLoading(false);
         const responseMessage = success
           ? (language === 'ru'
-              ? `Я ${updateCommand.updates.status 
+              ? `Я ${updateCommand.updates.status
                   ? `изменил статус задачи "${updateCommand.taskTitle}" на ${updateCommand.updates.status === 'completed' ? 'выполнено' : updateCommand.updates.status === 'in-progress' ? 'в процессе' : 'к выполнению'}`
                   : `установил время для задачи "${updateCommand.taskTitle}" на ${updateCommand.updates.time}`}`
-              : `I ${updateCommand.updates.status 
+              : `I ${updateCommand.updates.status
                   ? `changed the status of task "${updateCommand.taskTitle}" to ${updateCommand.updates.status}`
                   : `set the time for task "${updateCommand.taskTitle}" to ${updateCommand.updates.time}`}`)
           : (language === 'ru'
               ? `Не удалось найти задачу "${updateCommand.taskTitle}"`
               : `Could not find task "${updateCommand.taskTitle}"`);
-        
+
         const assistantMessage: ChatMessage = {
           id: genId(),
           role: 'assistant' as const,
           content: responseMessage,
         };
-        
+
         setMessages((prev) => [...prev, assistantMessage]);
-        
+
         // Сохраняем чат асинхронно
         upsertChat({
           title: userInput.slice(0, 30) || 'New chat',
           preview: userInput.slice(0, 50),
           messages: [...baseMessages, assistantMessage],
         }).catch(console.error);
-        
+
         return;
       }
-      
+
       // БЫСТРАЯ ОБРАБОТКА: если в сообщении есть слово "задача" или распознана дата — сразу создаём задачу без AI
       // НО только если это НЕ команда обновления (updateCommand уже обработан выше)
       // Используем уже распарсенную задачу (или парсим снова, если не делали это раньше)
       const parsedTask = parsedTaskBeforeCheck || parseTaskCommand(userInput, currentDate);
-      console.log('[AIChatPanel] parsedTask for task creation:', parsedTask);
+
       // Проверяем, есть ли дата в распарсенной задаче
       const hasDateInParsedTask = parsedTask?.date !== undefined && parsedTask?.date !== null;
-      console.log('[AIChatPanel] Will create task?', (parsedTask || hasTaskKeyword || hasDateInParsedTask) && !updateCommand);
-      
+
+
       // Если распарсили задачу с датой ИЛИ есть ключевое слово "задача" ИЛИ распознана дата — создаём задачу сразу без AI
       // Но только если это не команда обновления
       // ВАЖНО: создаем задачу даже если дата не распознана, но есть ключевое слово "задача"
       // Также создаем задачу если распознана дата, даже без ключевых слов (например, "завтра в 19 00 посмотреть фильм")
       if ((parsedTask || hasTaskKeyword || hasDateInParsedTask) && !updateCommand) {
-        console.log('[AIChatPanel] Attempting to create task...');
+
         if (!onAddTaskRef?.current) {
-          console.log('[AIChatPanel] ERROR: onAddTaskRef.current is null!');
+
           setIsLoading(false);
           setMessages((prev) => [
             ...prev,
@@ -803,7 +769,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
         // Если дата не распознана, но есть ключевое слово - используем null (задача без даты)
         // Если дата распознана - используем её
         const taskDate = parsedTask?.date || null;
-        
+
         // Извлекаем название задачи: сначала из parsedTask, если нет - из userInput
         let taskTitle: string;
         if (parsedTask?.title) {
@@ -815,7 +781,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
             .replace(/\b(задача|task)\b/gi, '')
             .replace(/^\s*[-–—:]\s*/, '')
             .trim();
-          
+
           // Если после удаления команд ничего не осталось, но есть дата - используем дефолтное название
           if (!taskTitle) {
             if (taskDate) {
@@ -828,13 +794,13 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
         }
 
         // Вызываем функцию создания задачи
-        console.log('[AIChatPanel] Task details:', { taskTitle, taskDate, time: parsedTask?.time });
+
         if (taskTitle) {
-          console.log('[AIChatPanel] Calling onAddTaskRef.current with:', { taskTitle, taskDate, time: parsedTask?.time });
+
           onAddTaskRef.current(taskTitle, taskDate, parsedTask?.time);
-          console.log('[AIChatPanel] onAddTaskRef.current called successfully');
+
         } else {
-          console.log('[AIChatPanel] ERROR: taskTitle is empty!');
+
           setIsLoading(false);
           setMessages((prev) => [
             ...prev,
@@ -850,7 +816,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
         // Форматируем дату для ответа
         let responseMessage: string;
         if (taskDate) {
-          const formattedDate = language === 'ru' 
+          const formattedDate = language === 'ru'
             ? `${String(taskDate.day).padStart(2, '0')}.${String(taskDate.month).padStart(2, '0')}.${taskDate.year}`
             : formatDateForResponse(taskDate, locale);
           responseMessage = language === 'ru'
@@ -868,7 +834,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
           role: 'assistant' as const,
           content: responseMessage,
         };
-        
+
         setMessages((prev) => [...prev, assistantMessage]);
 
         // Сохраняем чат асинхронно, не блокируя UI
@@ -889,9 +855,9 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
         /^(что\s+ты\s+умеешь|что\s+можешь|что\s+ты\s+можешь|what\s+can\s+you\s+do|what\s+do\s+you\s+do)$/i,
         /^(расскажи\s+о\s+себе|tell\s+me\s+about\s+yourself)$/i,
       ];
-      
+
       const isGreeting = greetingPatterns.some(pattern => pattern.test(lowerInput));
-      
+
       if (isGreeting) {
         setIsLoading(false);
         const greetingResponse: ChatMessage = {
@@ -902,7 +868,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
             : `Hello! I'm your AI assistant for planning and productivity. I help manage tasks, schedule events, and analyze your productivity. How can I help you?`,
         };
         setMessages((prev) => [...prev, greetingResponse]);
-        
+
         // Сохраняем приветствие асинхронно
         upsertChat({
           title: userInput.slice(0, 30) || 'New chat',
@@ -924,7 +890,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
             : 'I specialize only in task planning, events, and productivity analysis. Please ask about your schedule, tasks, or plans.',
         };
         setMessages((prev) => [...prev, rejectionMessage]);
-        
+
         // Сохраняем отказ асинхронно
         upsertChat({
           title: userInput.slice(0, 30) || 'New chat',
@@ -960,69 +926,69 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
         }));
 
       // Проверяем, является ли это специальным запросом (планирование недели, анализ продуктивности, фокус)
-      const isProductivityAnalysis = userInput === t('chat.suggestions.summary') || 
+      const isProductivityAnalysis = userInput === t('chat.suggestions.summary') ||
                                      /подведи\s+итог|проанализ.*продуктивн|итог.*сегодня/i.test(userInput);
-      const isWeekPlanning = userInput === t('chat.suggestions.planWeek') || 
+      const isWeekPlanning = userInput === t('chat.suggestions.planWeek') ||
                             /спланир.*недел|планир.*недел|план.*недел/i.test(userInput);
-      const isImportantFocus = userInput === t('chat.suggestions.importantFocus') || 
+      const isImportantFocus = userInput === t('chat.suggestions.importantFocus') ||
                               /на\s+чем.*сосредото|что.*важн.*сейчас|главн.*приоритет/i.test(userInput);
-      
+
       // Всегда загружаем задачи пользователя для персонализированных ответов
       let tasksContext: Array<{ title: string; status?: string; time?: string; date?: string }> | undefined;
       let enhancedMessage = userInput;
-      
+
       if (user?.uid) {
         try {
           const allTasks = loadTasksFromCache(user.uid) || [];
           const todayDate = today(getLocalTimeZone());
-          
+
           // Если это запрос на планирование недели, используем специальную логику
           if (isWeekPlanning) {
             try {
               const weekStart = startOfWeek(todayDate, locale);
               const weekEnd = weekStart.add({ days: 6 });
-              
+
               const weekTasks = allTasks.filter(task => {
                 if (!task.date) return false;
                 return task.date.compare(weekStart) >= 0 && task.date.compare(weekEnd) <= 0;
               });
-              
+
               const weekAnalysis = analyzeWeek(weekTasks, weekStart, weekEnd);
-              
+
               const currentTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
               const todayJsDate = todayDate.toDate(getLocalTimeZone());
-              const currentDateFormatted = new Intl.DateTimeFormat(locale, { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+              const currentDateFormatted = new Intl.DateTimeFormat(locale, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
               }).format(todayJsDate);
-              
+
               const weekStartJsDate = weekStart.toDate(getLocalTimeZone());
               const weekEndJsDate = weekEnd.toDate(getLocalTimeZone());
-              const weekStartFormatted = new Intl.DateTimeFormat(locale, { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+              const weekStartFormatted = new Intl.DateTimeFormat(locale, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
               }).format(weekStartJsDate);
-              const weekEndFormatted = new Intl.DateTimeFormat(locale, { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+              const weekEndFormatted = new Intl.DateTimeFormat(locale, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
               }).format(weekEndJsDate);
-              
+
               const isRussian = language === 'ru';
               const weekPlanningText = isRussian
                 ? `Помоги мне спланировать эту неделю (${weekStartFormatted} - ${weekEndFormatted}). Сейчас ${currentDateFormatted}, время ${currentTime}.`
                 : `Help me plan this week (${weekStartFormatted} - ${weekEndFormatted}). Today is ${currentDateFormatted}, current time ${currentTime}.`;
-              
+
               const tasksByDayText = weekAnalysis.tasksPerDay
                 .map(day => {
                   if (day.tasks === 0) return null;
                   const tasksList = day.tasksList.map(t => {
-                    const status = t.status === 'completed' ? '✅' : 
+                    const status = t.status === 'completed' ? '✅' :
                                    t.status === 'in-progress' ? '🔄' : '📋';
                     const timeInfo = t.time ? ` (${t.time})` : '';
                     return `  ${status} ${t.title}${timeInfo}`;
@@ -1031,7 +997,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({ onAddTaskRef, onUpdate
                 })
                 .filter(Boolean)
                 .join('\n\n');
-              
+
               const statsText = isRussian
                 ? `=== СТАТИСТИКА НА НЕДЕЛЮ ===
 Всего задач: ${weekAnalysis.totalTasks}
@@ -1047,7 +1013,7 @@ Total tasks: ${weekAnalysis.totalTasks}
 📋 To do: ${weekAnalysis.todoCount}
 ⏰ With time: ${weekAnalysis.tasksWithTimeCount}
 📅 Without date: ${weekAnalysis.tasksWithoutDateCount}`;
-              
+
               const instructionText = isRussian
                 ? `=== ИНСТРУКЦИЯ ===
 Проанализируй задачи на эту неделю и создай оптимальный план:
@@ -1119,7 +1085,7 @@ IMPORTANT:
 - Don't move tasks that are already scheduled for specific days
 - Suggest realistic workload distribution
 - Be specific - mention task names from the list above`;
-              
+
               enhancedMessage = `${weekPlanningText}
 
 ${statsText}
@@ -1128,7 +1094,7 @@ ${statsText}
 ${tasksByDayText || (isRussian ? 'Нет задач на эту неделю' : 'No tasks for this week')}
 
 ${instructionText}`;
-              
+
               // Формируем контекст задач на неделю
               tasksContext = weekTasks.map(task => ({
                 title: task.title,
@@ -1136,7 +1102,7 @@ ${instructionText}`;
                 time: task.time,
                 date: task.date?.toString() || 'без даты',
               }));
-              
+
               const stats = {
                 todayCount: weekAnalysis.tasksPerDay.find(d => isSameDay(d.dateObj, todayDate))?.tasks || 0,
                 pendingCount: weekAnalysis.tasksWithoutDateCount,
@@ -1146,7 +1112,7 @@ ${instructionText}`;
                 inProgressToday: weekAnalysis.inProgressCount,
                 todoToday: weekAnalysis.todoCount,
               };
-              
+
               (tasksContext as any).stats = stats;
             } catch (weekError) {
               console.error('[Week Planning] Error in handleSend:', weekError);
@@ -1159,23 +1125,23 @@ ${instructionText}`;
                 if (!task.date) return false;
                 return isSameDay(task.date, todayDate);
               });
-              
+
               const analysis = analyzeTodayProductivity(todayTasks);
-              
+
               const currentTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
               const todayJsDate = todayDate.toDate(getLocalTimeZone());
-              const currentDateFormatted = new Intl.DateTimeFormat(locale, { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+              const currentDateFormatted = new Intl.DateTimeFormat(locale, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
               }).format(todayJsDate);
-              
+
               const isRussian = language === 'ru';
-              const summaryText = isRussian 
+              const summaryText = isRussian
                 ? `Подведи итоги за сегодня (${currentDateFormatted}, сейчас ${currentTime}) и проанализируй мою продуктивность.`
                 : `Summarize today's progress (${currentDateFormatted}, current time ${currentTime}) and analyze my productivity.`;
-              
+
               const statsHeader = isRussian ? '=== СТАТИСТИКА ЗА СЕГОДНЯ ===' : '=== TODAY\'S STATISTICS ===';
               const totalText = isRussian ? 'Всего задач:' : 'Total tasks:';
               const completedText = isRussian ? 'Выполнено:' : 'Completed:';
@@ -1183,22 +1149,22 @@ ${instructionText}`;
               const todoText = isRussian ? 'К выполнению:' : 'To do:';
               const completionRateText = isRussian ? 'Процент выполнения:' : 'Completion rate:';
               const productivityScoreText = isRussian ? 'Оценка продуктивности:' : 'Productivity score:';
-              
+
               // Формируем строку с оценкой продуктивности
-              const productivityScoreLine = analysis.productivityScore !== null 
+              const productivityScoreLine = analysis.productivityScore !== null
                 ? `⭐ ${productivityScoreText} ${analysis.productivityScore}/10`
                 : `⭐ ${productivityScoreText} ${isRussian ? 'Нет задач для оценки' : 'No tasks to evaluate'}`;
-              
+
               const completedHeader = isRussian ? '=== ВЫПОЛНЕННЫЕ ЗАДАЧИ ===' : '=== COMPLETED TASKS ===';
               const inProgressHeader = isRussian ? '=== ЗАДАЧИ В ПРОЦЕССЕ ===' : '=== TASKS IN PROGRESS ===';
               const todoHeader = isRussian ? '=== НЕВЫПОЛНЕННЫЕ ЗАДАЧИ ===' : '=== UNCOMPLETED TASKS ===';
-              const delayedHeader = isRussian 
+              const delayedHeader = isRussian
                 ? '⚠️ ЗАДЕРЖАННЫЕ ЗАДАЧИ (время прошло, но не выполнены):'
                 : '⚠️ DELAYED TASKS (time has passed but not completed):';
-              const upcomingHeader = isRussian 
+              const upcomingHeader = isRussian
                 ? '⏰ ЗАДАЧИ, КОТОРЫЕ ЕЩЕ МОЖНО ВЫПОЛНИТЬ СЕГОДНЯ (время еще не наступило):'
                 : '⏰ TASKS THAT CAN STILL BE DONE TODAY (time has not come yet):';
-              
+
               const instructionHeader = isRussian ? '=== ИНСТРУКЦИЯ ===' : '=== INSTRUCTIONS ===';
               const instructionText = isRussian
                 ? `ВАЖНО: ТЕКУЩЕЕ ВРЕМЯ: ${currentTime}. Учитывай это при анализе!
@@ -1235,7 +1201,7 @@ CRITICALLY IMPORTANT:
 - Recommendations for tomorrow should concern ONLY tasks whose time has already passed or that definitely cannot be done today
 
 Be specific, mention task names from the list above. Be brief and to the point (maximum 5-6 sentences).`;
-              
+
               enhancedMessage = `${summaryText}
 
 ${statsHeader}
@@ -1258,14 +1224,14 @@ ${analysis.upcomingTasks.length > 0 ? `\n${upcomingHeader}\n${analysis.upcomingT
 
 ${instructionHeader}
 ${instructionText}`;
-              
+
               tasksContext = todayTasks.map(task => ({
                 title: task.title,
                 status: task.status,
                 time: task.time,
                 date: task.date?.toString() || 'без даты',
               }));
-              
+
               const stats = {
                 todayCount: todayTasks.length,
                 pendingCount: 0,
@@ -1275,7 +1241,7 @@ ${instructionText}`;
                 inProgressToday: analysis.inProgressCount,
                 todoToday: analysis.todoCount,
               };
-              
+
               (tasksContext as any).stats = stats;
             } catch (analysisError) {
               console.error('[Productivity Analysis] Error in handleSend:', analysisError);
@@ -1288,7 +1254,7 @@ ${instructionText}`;
                 if (!task.date) return false;
                 return isSameDay(task.date, todayDate);
               });
-              
+
               const upcomingTasks = allTasks.filter(task => {
                 if (!task.date) return false;
                 const taskDate = task.date;
@@ -1299,37 +1265,37 @@ ${instructionText}`;
                 const daysDiff = taskDate.day - todayDate.day;
                 return daysDiff > 0 && daysDiff <= 2;
               });
-              
+
               const focusAnalysis = analyzeFocusPriorities(todayTasks, upcomingTasks);
-              
+
               const currentTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
               const todayJsDate = todayDate.toDate(getLocalTimeZone());
-              const currentDateFormatted = new Intl.DateTimeFormat(locale, { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+              const currentDateFormatted = new Intl.DateTimeFormat(locale, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
               }).format(todayJsDate);
-              
+
               const isRussian = language === 'ru';
               const focusText = isRussian
                 ? `Скажи, на чем важнее всего сосредоточиться прямо сейчас (${currentDateFormatted}, время ${currentTime}).`
                 : `Tell me what is most important to focus on right now (${currentDateFormatted}, time ${currentTime}).`;
-              
+
               const urgentSection = focusAnalysis.urgentTasks.length > 0
                 ? (isRussian ? '🚨 СРОЧНЫЕ ЗАДАЧИ (время прошло, но не выполнены):' : '🚨 URGENT TASKS (time has passed but not completed):') +
-                  '\n' + focusAnalysis.urgentTasks.map((item, i) => 
+                  '\n' + focusAnalysis.urgentTasks.map((item, i) =>
                     `${i + 1}. ${item.task.title}${item.task.time ? ` (${item.task.time})` : ''} - ${item.reason}`
                   ).join('\n')
                 : '';
-              
+
               const stuckSection = focusAnalysis.stuckTasks.length > 0
                 ? (isRussian ? '⚠️ ЗАВИСШИЕ ЗАДАЧИ (в процессе слишком долго, 3+ часа):' : '⚠️ STUCK TASKS (in progress too long, 3+ hours):') +
-                  '\n' + focusAnalysis.stuckTasks.map((item, i) => 
+                  '\n' + focusAnalysis.stuckTasks.map((item, i) =>
                     `${i + 1}. ${item.task.title}${item.task.time ? ` (${item.task.time})` : ''} - ${item.reason}`
                   ).join('\n')
                 : '';
-              
+
               const inProgressSection = focusAnalysis.inProgressTasks.length > 0
                 ? (isRussian ? '🔄 ЗАДАЧИ В ПРОЦЕССЕ:' : '🔄 TASKS IN PROGRESS:') +
                   '\n' + focusAnalysis.inProgressTasks.map((item, i) => {
@@ -1337,36 +1303,36 @@ ${instructionText}`;
                     return `${i + 1}. ${item.task.title}${item.task.time ? ` (${item.task.time})` : ''} - ${item.reason}${stuckMarker}`;
                   }).join('\n')
                 : '';
-              
+
               const importantSection = focusAnalysis.importantTasks.length > 0
                 ? (isRussian ? '⭐ ВАЖНЫЕ ЗАДАЧИ (требуют внимания):' : '⭐ IMPORTANT TASKS (require attention):') +
-                  '\n' + focusAnalysis.importantTasks.slice(0, 5).map((item, i) => 
+                  '\n' + focusAnalysis.importantTasks.slice(0, 5).map((item, i) =>
                     `${i + 1}. ${item.task.title}${item.task.time ? ` (${item.task.time})` : ''} - ${item.reason}`
                   ).join('\n')
                 : '';
-              
+
               const upcomingSection = focusAnalysis.upcomingImportantTasks.length > 0
                 ? (isRussian ? '📅 ВАЖНЫЕ ЗАДАЧИ НА БЛИЖАЙШИЕ ДНИ:' : '📅 IMPORTANT TASKS FOR UPCOMING DAYS:') +
-                  '\n' + focusAnalysis.upcomingImportantTasks.slice(0, 3).map((item, i) => 
+                  '\n' + focusAnalysis.upcomingImportantTasks.slice(0, 3).map((item, i) =>
                     `${i + 1}. ${item.task.title}${item.task.time ? ` (${item.task.time})` : ''} - ${item.reason}`
                   ).join('\n')
                 : '';
-              
+
               // Проверяем, есть ли хоть какие-то задачи
               const hasAnyTasks = urgentSection || stuckSection || inProgressSection || importantSection || upcomingSection;
-              
+
               const stuckTasksNote = focusAnalysis.stuckTasks.length > 0
-                ? (isRussian 
+                ? (isRussian
                     ? '- Обрати внимание на ЗАВИСШИЕ задачи (⚠️) - они в процессе слишком долго и требуют завершения или пересмотра\n   - Если есть зависшие задачи, мягко упомяни их, но не делай их главным приоритетом, если есть более срочные дела\n   - Для зависших задач: предложи либо завершить их, либо отложить на завтра, если они не критичны\n   - Зависшие задачи (⚠️) требуют внимания, но не должны перекрывать более срочные дела'
                     : '- Pay attention to STUCK tasks (⚠️) - they have been in progress too long and need completion or review\n   - If there are stuck tasks, gently mention them, but don\'t make them the main priority if there are more urgent matters\n   - For stuck tasks: suggest either completing them or postponing to tomorrow if they\'re not critical\n   - Stuck tasks (⚠️) require attention but shouldn\'t overshadow more urgent matters')
                 : '';
-              
+
               const eveningNote = focusAnalysis.isEvening
                 ? (isRussian
                     ? '- Учитывай, что сейчас вечер (после 23:00) - вечерние задачи (сон, отдых) сохраняют приоритет\n   - Вечером сохраняй "человечный" подход: вечерние задачи (сон и т.д.) остаются важными'
                     : '- Consider that it\'s evening (after 23:00) - evening tasks (sleep, rest) maintain priority\n   - In the evening, maintain a "human" approach: evening tasks (sleep, etc.) remain important')
                 : '';
-              
+
               // Разные инструкции в зависимости от того, есть ли задачи
               const instructionText = !hasAnyTasks
                 ? (isRussian
@@ -1463,7 +1429,7 @@ IMPORTANT:
 - Focus on what needs to be done NOW, not general recommendations
 - If there are urgent tasks (🚨), they should be prioritized
 ${stuckTasksNote ? `- ${stuckTasksNote.split('\n   ')[3] || stuckTasksNote.split('\n   ')[stuckTasksNote.split('\n   ').length - 1]}` : ''}`;
-              
+
               // Если нет задач, упрощаем промпт
               if (!hasAnyTasks) {
                 enhancedMessage = `${focusText}
@@ -1480,14 +1446,14 @@ ${upcomingSection ? `\n${upcomingSection}\n` : ''}
 
 ${instructionText}`;
               }
-              
+
               tasksContext = [...todayTasks, ...upcomingTasks].map(task => ({
                 title: task.title,
                 status: task.status,
                 time: task.time,
                 date: task.date?.toString() || 'без даты',
               }));
-              
+
               const stats = {
                 todayCount: todayTasks.length,
                 pendingCount: 0,
@@ -1497,7 +1463,7 @@ ${instructionText}`;
                 inProgressToday: todayTasks.filter(t => t.status === 'in-progress').length,
                 todoToday: todayTasks.filter(t => !t.status || t.status === 'todo').length,
               };
-              
+
               (tasksContext as any).stats = stats;
             } catch (focusError) {
               console.error('[Focus Priorities] Error in handleSend:', focusError);
@@ -1510,10 +1476,10 @@ ${instructionText}`;
               if (!task.date) return false;
               return isSameDay(task.date, todayDate);
             });
-            
+
             // Получаем задачи без даты (pending)
             const pendingTasks = allTasks.filter(task => !task.date);
-            
+
             // Получаем задачи на ближайшие дни (сегодня + 7 дней)
             const upcomingTasks = allTasks.filter(task => {
               if (!task.date) return false;
@@ -1528,17 +1494,17 @@ ${instructionText}`;
               const daysDiff = taskDate.day - todayDate.day;
               return daysDiff >= 0 && daysDiff <= 7;
             });
-            
+
             // Формируем контекст: сегодняшние задачи + задачи без даты
             const allRelevantTasks = [...todayTasks, ...pendingTasks];
-            
+
             tasksContext = allRelevantTasks.map(task => ({
               title: task.title,
               status: task.status,
               time: task.time,
               date: task.date?.toString() || 'без даты',
             }));
-            
+
             // Добавляем статистику в контекст
             const stats = {
               todayCount: todayTasks.length,
@@ -1549,7 +1515,7 @@ ${instructionText}`;
               inProgressToday: todayTasks.filter(t => t.status === 'in-progress').length,
               todoToday: todayTasks.filter(t => !t.status || t.status === 'todo').length,
             };
-            
+
             // Добавляем статистику как дополнительное поле
             (tasksContext as any).stats = stats;
           }
@@ -1560,13 +1526,7 @@ ${instructionText}`;
 
       // Логируем запрос в dev режиме для отладки
       if (import.meta.env.DEV) {
-        console.log('[Chat] Sending request:', {
-          model: selectedModel,
-          messageLength: userInput.length,
-          conversationHistoryLength: conversationHistory.length,
-          hasTasksContext: !!tasksContext,
-          tasksCount: tasksContext?.length || 0,
-        });
+
       }
 
       const data = await callAI(
@@ -1604,11 +1564,11 @@ ${instructionText}`;
         id: genId(),
         role: 'assistant' as const,
         content:
-              errorMessage.includes('VITE_DEEPSEEK_API_KEY') || errorMessage.includes('VITE_OPENROUTER_API_KEY') || errorMessage.includes('VITE_GOOGLE_API_KEY') || errorMessage.includes('is not set')
-                ? 'API keys not configured: add VITE_DEEPSEEK_API_KEY, VITE_GOOGLE_API_KEY, or VITE_OPENROUTER_API_KEY to .env file and restart dev server.'
+              errorMessage.includes('API_KEY_MISSING')
+                ? (language === 'ru' ? 'Добавьте ключ API в настройках, чтобы использовать ИИ.' : 'Add an API key in Settings to use AI.')
                 : errorMessage || t('chat.errors.generic'),
       };
-      
+
       // Удаляем сообщение загрузки и добавляем ошибку
       setMessages((prev) => {
         const filtered = prev.filter((msg) => {
@@ -1633,13 +1593,8 @@ ${instructionText}`;
 
   // Функция для анализа продуктивности за сегодня
   const analyzeTodayProductivity = (todayTasks: UserTask[]) => {
-    console.log('[analyzeTodayProductivity] Input tasks:', todayTasks.map(t => ({
-      title: t.title,
-      status: t.status || 'todo',
-      time: t.time || 'no time',
-      date: t.date ? `${t.date.year}-${t.date.month}-${t.date.day}` : 'null'
-    })));
-    
+
+
     const completedTasks = todayTasks.filter(t => t.status === 'completed');
     const inProgressTasks = todayTasks.filter(t => t.status === 'in-progress');
     const todoTasks = todayTasks.filter(t => !t.status || t.status === 'todo');
@@ -1647,16 +1602,12 @@ ${instructionText}`;
     const completedCount = completedTasks.length;
     const inProgressCount = inProgressTasks.length;
     const todoCount = todoTasks.length;
-    
-    console.log('[analyzeTodayProductivity] Filtered tasks:', {
-      completed: completedTasks.map(t => t.title),
-      inProgress: inProgressTasks.map(t => t.title),
-      todo: todoTasks.map(t => t.title)
-    });
-    
+
+
+
     // Вычисляем процент выполнения
     const completionRate = totalTasks > 0 ? Math.round((completedCount / totalTasks) * 100) : 0;
-    
+
     // Оцениваем продуктивность по шкале 1-10
     let productivityScore: number | null = null;
     if (totalTasks === 0) {
@@ -1665,25 +1616,25 @@ ${instructionText}`;
     } else {
       // Базовый балл на основе процента выполнения
       productivityScore = Math.round((completionRate / 100) * 7); // Максимум 7 баллов за выполнение
-      
+
       // Бонус за задачи в процессе (показывает активность)
       if (inProgressCount > 0) {
         productivityScore += Math.min(2, inProgressCount); // До 2 дополнительных баллов
       }
-      
+
       // Штраф за много невыполненных задач
       if (todoCount > completedCount) {
         productivityScore = Math.max(1, productivityScore - 1);
       }
-      
+
       // Ограничиваем от 1 до 10
       productivityScore = Math.max(1, Math.min(10, productivityScore));
     }
-    
+
     // Подсчитываем время (если есть задачи с временем)
     const tasksWithTime = todayTasks.filter(t => t.time);
     const timeSlots = tasksWithTime.map(t => t.time).filter(Boolean) as string[];
-    
+
     // Анализируем задержки (задачи с временем, которые не выполнены и время прошло)
     const now = new Date();
     const delayedTasks = todayTasks.filter(task => {
@@ -1692,7 +1643,7 @@ ${instructionText}`;
       const taskTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes);
       return taskTime < now;
     });
-    
+
     // Задачи, которые еще можно выполнить сегодня (время еще не наступило)
     const upcomingTasks = todoTasks.filter(task => {
       if (!task.time) return false; // Задачи без времени считаем как "можно выполнить"
@@ -1700,7 +1651,7 @@ ${instructionText}`;
       const taskTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes);
       return taskTime >= now;
     });
-    
+
     return {
       totalTasks,
       completedCount,
@@ -1719,21 +1670,16 @@ ${instructionText}`;
 
   // Функция для анализа задач на неделю
   const analyzeWeek = (weekTasks: UserTask[], weekStart: CalendarDate, weekEnd: CalendarDate) => {
-    console.log('[analyzeWeek] Input tasks:', weekTasks.map(t => ({
-      title: t.title,
-      status: t.status || 'todo',
-      time: t.time || 'no time',
-      date: t.date ? `${t.date.year}-${t.date.month}-${t.date.day}` : 'null'
-    })));
-    
+
+
     // Группируем задачи по дням недели
     const tasksByDay: Record<string, UserTask[]> = {};
     const daysOfWeek = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
     const daysOfWeekEn = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    
+
     // Инициализируем дни недели
     const dayNames = language === 'ru' ? daysOfWeek : daysOfWeekEn;
-    
+
     // Создаем структуру для всех дней недели
     let currentDate = weekStart;
     let dayIndex = 0;
@@ -1743,7 +1689,7 @@ ${instructionText}`;
       currentDate = currentDate.add({ days: 1 });
       dayIndex++;
     }
-    
+
     // Распределяем задачи по дням
     weekTasks.forEach(task => {
       if (!task.date) return;
@@ -1752,7 +1698,7 @@ ${instructionText}`;
         tasksByDay[dateKey].push(task);
       }
     });
-    
+
     // Статистика по неделе
     const totalTasks = weekTasks.length;
     const completedTasks = weekTasks.filter(t => t.status === 'completed');
@@ -1760,7 +1706,7 @@ ${instructionText}`;
     const todoTasks = weekTasks.filter(t => !t.status || t.status === 'todo');
     const tasksWithTime = weekTasks.filter(t => t.time);
     const tasksWithoutDate = weekTasks.filter(t => !t.date);
-    
+
               // Подсчитываем задачи по дням
               const tasksPerDay = Object.entries(tasksByDay).map(([dateKey, tasks]) => {
                 const [year, month, day] = dateKey.split('-').map(Number);
@@ -1770,7 +1716,7 @@ ${instructionText}`;
                 // getDay() возвращает 0 (воскресенье) - 6 (суббота), нужно преобразовать в 0 (понедельник) - 6 (воскресенье)
                 const dayIndex = (dayOfWeek + 6) % 7; // +6 для начала недели с понедельника
                 const dayName = dayNames[dayIndex];
-                
+
                 return {
                   date: dateKey,
                   dateObj: date,
@@ -1782,7 +1728,7 @@ ${instructionText}`;
                   tasksList: tasks
                 };
               });
-    
+
     return {
       totalTasks,
       completedCount: completedTasks.length,
@@ -1799,68 +1745,55 @@ ${instructionText}`;
 
   // Функция для анализа приоритетных задач (на чем сосредоточиться прямо сейчас)
   const analyzeFocusPriorities = (todayTasks: UserTask[], upcomingTasks: UserTask[]) => {
-    console.log('[analyzeFocusPriorities] Input tasks:', {
-      today: todayTasks.map(t => ({
-        title: t.title,
-        status: t.status || 'todo',
-        time: t.time || 'no time',
-        date: t.date ? `${t.date.year}-${t.date.month}-${t.date.day}` : 'null'
-      })),
-      upcoming: upcomingTasks.map(t => ({
-        title: t.title,
-        status: t.status || 'todo',
-        time: t.time || 'no time',
-        date: t.date ? `${t.date.year}-${t.date.month}-${t.date.day}` : 'null'
-      }))
-    });
-    
+
+
     const now = new Date();
     const currentHour = now.getHours();
     const currentMinute = now.getMinutes();
     const currentTimeMinutes = currentHour * 60 + currentMinute;
-    
+
     // Категории задач по приоритету
     const urgentTasks: Array<{ task: UserTask; reason: string; timeUntil?: number }> = [];
     const importantTasks: Array<{ task: UserTask; reason: string; timeUntil?: number }> = [];
     const inProgressTasks: Array<{ task: UserTask; reason: string; isStuck?: boolean }> = [];
     const stuckTasks: Array<{ task: UserTask; reason: string; hoursOverdue: number }> = [];
     const upcomingImportantTasks: Array<{ task: UserTask; reason: string; daysUntil: number }> = [];
-    
+
     // Эвристика для определения "вечерних" задач (сон, отдых и т.д.)
     const isEveningTask = (title: string): boolean => {
       const lowerTitle = title.toLowerCase();
       const eveningKeywords = ['сон', 'спать', 'отдых', 'релакс', 'sleep', 'rest', 'relax'];
       return eveningKeywords.some(keyword => lowerTitle.includes(keyword));
     };
-    
+
     // Проверяем, вечер ли (после 23:00)
     const isEvening = currentHour >= 23;
-    
+
     // Анализируем задачи на сегодня
     todayTasks.forEach(task => {
       // Пропускаем выполненные задачи
       if (task.status === 'completed') return;
-      
+
       // Задачи в процессе - высокий приоритет
       if (task.status === 'in-progress') {
-        let reason = task.time 
+        let reason = task.time
           ? `В процессе, запланировано на ${task.time}`
           : 'В процессе выполнения';
-        
+
         let isStuck = false;
-        
+
         // Проверяем, не зависла ли задача (3+ часа после запланированного времени)
         if (task.time) {
           const [hours, minutes] = task.time.split(':').map(Number);
           const taskTimeMinutes = hours * 60 + minutes;
           const timePassed = currentTimeMinutes - taskTimeMinutes;
-          
+
           // Если прошло 3+ часа (180 минут) после запланированного времени
           if (timePassed >= 180) {
             const hoursOverdue = Math.floor(timePassed / 60);
             isStuck = true;
             reason = `В процессе уже ${hoursOverdue}+ часа (запланировано на ${task.time})`;
-            
+
             // Добавляем в отдельную категорию зависших задач (если не вечерняя задача)
             if (!isEveningTask(task.title)) {
               stuckTasks.push({
@@ -1877,7 +1810,7 @@ ${instructionText}`;
             }
           }
         }
-        
+
         inProgressTasks.push({
           task,
           reason,
@@ -1885,16 +1818,16 @@ ${instructionText}`;
         });
         return;
       }
-      
+
       if (task.time) {
         const [hours, minutes] = task.time.split(':').map(Number);
         const taskTimeMinutes = hours * 60 + minutes;
         const timeUntil = taskTimeMinutes - currentTimeMinutes;
-        
+
         // Задачи, время которых уже прошло - СРОЧНО
         if (timeUntil < 0) {
           const hoursOverdue = Math.floor(Math.abs(timeUntil) / 60);
-          
+
           // Вечером: вечерние задачи (сон и т.д.) не делаем срочными, но упоминаем
           if (isEvening && isEveningTask(task.title)) {
             importantTasks.push({
@@ -1936,29 +1869,29 @@ ${instructionText}`;
         });
       }
     });
-    
+
     // Анализируем задачи на ближайшие дни (завтра и послезавтра)
     upcomingTasks.forEach(task => {
       if (task.status === 'completed' || !task.date) return;
-      
+
       const taskDate = task.date;
       const todayDate = today(getLocalTimeZone());
-      const daysUntil = (taskDate.year - todayDate.year) * 365 + 
-                       (taskDate.month - todayDate.month) * 30 + 
+      const daysUntil = (taskDate.year - todayDate.year) * 365 +
+                       (taskDate.month - todayDate.month) * 30 +
                        (taskDate.day - todayDate.day);
-      
+
       // Задачи на завтра с временем - важно подготовиться
       if (daysUntil <= 2 && task.time) {
         upcomingImportantTasks.push({
           task,
-          reason: daysUntil === 1 
+          reason: daysUntil === 1
             ? `Завтра в ${task.time}`
             : `Через ${daysUntil} дня в ${task.time}`,
           daysUntil
         });
       }
     });
-    
+
     // Сортируем по приоритету
     urgentTasks.sort((a, b) => (a.timeUntil || 0) - (b.timeUntil || 0));
     importantTasks.sort((a, b) => {
@@ -1972,7 +1905,7 @@ ${instructionText}`;
       return (a.timeUntil || 0) - (b.timeUntil || 0);
     });
     stuckTasks.sort((a, b) => b.hoursOverdue - a.hoursOverdue);
-    
+
     return {
       urgentTasks,
       importantTasks,
@@ -1987,17 +1920,17 @@ ${instructionText}`;
   // Функция для отправки предложения из приветственного экрана
   const handleSuggestionClick = async (suggestionText: string) => {
     // Guests can view the UI, but any action requires auth
-    if (!requireAuth('register')) return;
+
 
     // ВАЖНО: Проверяем лимит модели ПЕРЕД любыми действиями
     const modelLimitCheck = await checkRateLimit(suggestionText.length, user?.uid, selectedModel, language);
     if (!modelLimitCheck.allowed) {
       // Проверяем, это действительно лимит модели (а не дневной лимит)
       const limitCheckWithoutModel = await checkRateLimit(suggestionText.length, user?.uid, undefined, language);
-      const isModelLimit = modelLimitCheck.reason?.toLowerCase().includes('model') || 
+      const isModelLimit = modelLimitCheck.reason?.toLowerCase().includes('model') ||
                           modelLimitCheck.reason?.toLowerCase().includes('модел') ||
                           (limitCheckWithoutModel.allowed && !modelLimitCheck.allowed);
-      
+
       if (isModelLimit) {
         // Это лимит модели - показываем сообщение от ассистента
         const userMessage: ChatMessage = {
@@ -2007,16 +1940,16 @@ ${instructionText}`;
         };
         setMessages((prev) => [...prev, userMessage]);
         setInputValue('');
-        
+
         const limitMessage: ChatMessage = {
           id: genId(),
           role: 'assistant',
-          content: modelLimitCheck.reason || (language === 'ru' 
+          content: modelLimitCheck.reason || (language === 'ru'
             ? 'Лимит исчерпан для этой модели (5 запросов всего). Попробуйте другую модель или [перейдите на Plus](#upgrade-to-plus).'
             : 'Limit reached for this model (5 requests total). Try another model or [upgrade to Plus](#upgrade-to-plus).'),
         };
         setMessages((prev) => [...prev, limitMessage]);
-        
+
         // Сохраняем сообщение асинхронно
         const baseMessages = [...messages, userMessage];
         upsertChat({
@@ -2024,7 +1957,7 @@ ${instructionText}`;
           preview: suggestionText.slice(0, 50),
           messages: [...baseMessages, limitMessage],
         }).catch(console.error);
-        
+
         return;
       }
       // Если это не лимит модели, проверяем другие лимиты
@@ -2053,7 +1986,7 @@ ${instructionText}`;
       ...prev,
       [selectedModel]: remaining
     }));
-    
+
     // Создаем временное сообщение с анимацией "обдумывания"
     const loadingMessageId = genId();
     const loadingMessage: ChatMessage = {
@@ -2062,37 +1995,29 @@ ${instructionText}`;
       content: 'thinking', // Специальное значение для отображения анимации
     };
     setMessages((prev) => [...prev, loadingMessage]);
-    
+
     try {
       // Проверяем, является ли это запросом на анализ продуктивности, планирование недели или фокус
       const isProductivityAnalysis = suggestionText === t('chat.suggestions.summary');
       const isWeekPlanning = suggestionText === t('chat.suggestions.planWeek');
       const isImportantFocus = suggestionText === t('chat.suggestions.importantFocus');
-      
+
       // Всегда загружаем задачи пользователя для персонализированных ответов
       let tasksContext: Array<{ title: string; status?: string; time?: string; date?: string }> | undefined;
       let enhancedMessage = suggestionText;
-      
+
       if (user?.uid) {
         try {
           const allTasks = loadTasksFromCache(user.uid) || [];
           const todayDate = today(getLocalTimeZone());
-          
+
           // ЛОГИРОВАНИЕ: Все задачи пользователя
-          const logPrefix = isWeekPlanning ? '[Week Planning]' : 
-                           isImportantFocus ? '[Focus Priorities]' : 
-                           '[Productivity Analysis]';
-          console.log(`${logPrefix} ===== START ANALYSIS =====`);
-          console.log(`${logPrefix} User UID:`, user.uid);
-          console.log(`${logPrefix} Today date:`, todayDate.toString(), `(${todayDate.year}-${todayDate.month}-${todayDate.day})`);
-          console.log(`${logPrefix} Total tasks loaded from cache:`, allTasks.length);
-          console.log(`${logPrefix} All tasks:`, allTasks.map(t => ({
-            title: t.title,
-            date: t.date ? `${t.date.year}-${t.date.month}-${t.date.day}` : 'null',
-            status: t.status || 'todo',
-            time: t.time || 'no time'
-          })));
-          
+
+
+
+
+
+
           // Если это запрос на планирование недели
           if (isWeekPlanning) {
             try {
@@ -2100,62 +2025,57 @@ ${instructionText}`;
               const weekStart = startOfWeek(todayDate, locale);
               // Вычисляем конец недели (воскресенье) - добавляем 6 дней к началу недели
               const weekEnd = weekStart.add({ days: 6 });
-              
+
               // Получаем задачи на текущую неделю
               const weekTasks = allTasks.filter(task => {
                 if (!task.date) return false; // Задачи без даты не учитываем для недельного планирования
                 // Проверяем, что задача в пределах недели
                 return task.date.compare(weekStart) >= 0 && task.date.compare(weekEnd) <= 0;
               });
-              
-              console.log('[Week Planning] Week start:', weekStart.toString());
-              console.log('[Week Planning] Week end:', weekEnd.toString());
-              console.log('[Week Planning] Week tasks count:', weekTasks.length);
-              console.log('[Week Planning] Week tasks:', weekTasks.map(t => ({
-                title: t.title,
-                date: t.date ? `${t.date.year}-${t.date.month}-${t.date.day}` : 'null',
-                status: t.status || 'todo',
-                time: t.time || 'no time'
-              })));
-              
+
+
+
+
+
+
               const weekAnalysis = analyzeWeek(weekTasks, weekStart, weekEnd);
-              
+
               // Формируем детальный промпт для планирования недели
               const currentTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
               const todayJsDate = todayDate.toDate(getLocalTimeZone());
-              const currentDateFormatted = new Intl.DateTimeFormat(locale, { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+              const currentDateFormatted = new Intl.DateTimeFormat(locale, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
               }).format(todayJsDate);
-              
+
               const weekStartJsDate = weekStart.toDate(getLocalTimeZone());
               const weekEndJsDate = weekEnd.toDate(getLocalTimeZone());
-              const weekStartFormatted = new Intl.DateTimeFormat(locale, { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+              const weekStartFormatted = new Intl.DateTimeFormat(locale, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
               }).format(weekStartJsDate);
-              const weekEndFormatted = new Intl.DateTimeFormat(locale, { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+              const weekEndFormatted = new Intl.DateTimeFormat(locale, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
               }).format(weekEndJsDate);
-              
+
               const isRussian = language === 'ru';
               const weekPlanningText = isRussian
                 ? `Помоги мне спланировать эту неделю (${weekStartFormatted} - ${weekEndFormatted}). Сейчас ${currentDateFormatted}, время ${currentTime}.`
                 : `Help me plan this week (${weekStartFormatted} - ${weekEndFormatted}). Today is ${currentDateFormatted}, current time ${currentTime}.`;
-              
+
               // Формируем список задач по дням
               const tasksByDayText = weekAnalysis.tasksPerDay
                 .map(day => {
                   if (day.tasks === 0) return null;
                   const tasksList = day.tasksList.map(t => {
-                    const status = t.status === 'completed' ? '✅' : 
+                    const status = t.status === 'completed' ? '✅' :
                                    t.status === 'in-progress' ? '🔄' : '📋';
                     const timeInfo = t.time ? ` (${t.time})` : '';
                     return `  ${status} ${t.title}${timeInfo}`;
@@ -2164,7 +2084,7 @@ ${instructionText}`;
                 })
                 .filter(Boolean)
                 .join('\n\n');
-              
+
               const statsText = isRussian
                 ? `=== СТАТИСТИКА НА НЕДЕЛЮ ===
 Всего задач: ${weekAnalysis.totalTasks}
@@ -2180,7 +2100,7 @@ Total tasks: ${weekAnalysis.totalTasks}
 📋 To do: ${weekAnalysis.todoCount}
 ⏰ With time: ${weekAnalysis.tasksWithTimeCount}
 📅 Without date: ${weekAnalysis.tasksWithoutDateCount}`;
-              
+
               const instructionText = isRussian
                 ? `=== ИНСТРУКЦИЯ ===
 Проанализируй задачи на эту неделю и создай оптимальный план:
@@ -2252,7 +2172,7 @@ IMPORTANT:
 - Don't move tasks that are already scheduled for specific days
 - Suggest realistic workload distribution
 - Be specific - mention task names from the list above`;
-              
+
               enhancedMessage = `${weekPlanningText}
 
 ${statsText}
@@ -2261,14 +2181,14 @@ ${statsText}
 ${tasksByDayText || (isRussian ? 'Нет задач на эту неделю' : 'No tasks for this week')}
 
 ${instructionText}`;
-              
-              console.log('[Week Planning] Enhanced message (prompt):', enhancedMessage);
+
+
             } catch (weekError) {
               console.error('[Week Planning] Error in week planning:', weekError);
               enhancedMessage = suggestionText;
             }
           }
-          
+
           // Если это запрос на определение приоритетов (на чем сосредоточиться)
           if (isImportantFocus) {
             try {
@@ -2277,7 +2197,7 @@ ${instructionText}`;
                 if (!task.date) return false;
                 return isSameDay(task.date, todayDate);
               });
-              
+
               // Получаем задачи на ближайшие дни (завтра и послезавтра)
               const upcomingTasks = allTasks.filter(task => {
                 if (!task.date) return false;
@@ -2290,43 +2210,43 @@ ${instructionText}`;
                 const daysDiff = taskDate.day - todayDate.day;
                 return daysDiff > 0 && daysDiff <= 2;
               });
-              
-              console.log('[Focus Priorities] Today tasks count:', todayTasks.length);
-              console.log('[Focus Priorities] Upcoming tasks count:', upcomingTasks.length);
-              
+
+
+
+
               const focusAnalysis = analyzeFocusPriorities(todayTasks, upcomingTasks);
-              
+
               // Формируем детальный промпт для определения приоритетов
               const currentTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
               const todayJsDate = todayDate.toDate(getLocalTimeZone());
-              const currentDateFormatted = new Intl.DateTimeFormat(locale, { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+              const currentDateFormatted = new Intl.DateTimeFormat(locale, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
               }).format(todayJsDate);
-              
+
               const isRussian = language === 'ru';
               const focusText = isRussian
                 ? `Скажи, на чем важнее всего сосредоточиться прямо сейчас (${currentDateFormatted}, время ${currentTime}).`
                 : `Tell me what is most important to focus on right now (${currentDateFormatted}, time ${currentTime}).`;
-              
+
               // Формируем списки задач по приоритетам
               const urgentSection = focusAnalysis.urgentTasks.length > 0
                 ? (isRussian ? '🚨 СРОЧНЫЕ ЗАДАЧИ (время прошло, но не выполнены):' : '🚨 URGENT TASKS (time has passed but not completed):') +
-                  '\n' + focusAnalysis.urgentTasks.map((item, i) => 
+                  '\n' + focusAnalysis.urgentTasks.map((item, i) =>
                     `${i + 1}. ${item.task.title}${item.task.time ? ` (${item.task.time})` : ''} - ${item.reason}`
                   ).join('\n')
                 : '';
-              
+
               // Зависшие задачи (в процессе 3+ часа)
               const stuckSection = focusAnalysis.stuckTasks.length > 0
                 ? (isRussian ? '⚠️ ЗАВИСШИЕ ЗАДАЧИ (в процессе слишком долго, 3+ часа):' : '⚠️ STUCK TASKS (in progress too long, 3+ hours):') +
-                  '\n' + focusAnalysis.stuckTasks.map((item, i) => 
+                  '\n' + focusAnalysis.stuckTasks.map((item, i) =>
                     `${i + 1}. ${item.task.title}${item.task.time ? ` (${item.task.time})` : ''} - ${item.reason}`
                   ).join('\n')
                 : '';
-              
+
               const inProgressSection = focusAnalysis.inProgressTasks.length > 0
                 ? (isRussian ? '🔄 ЗАДАЧИ В ПРОЦЕССЕ:' : '🔄 TASKS IN PROGRESS:') +
                   '\n' + focusAnalysis.inProgressTasks.map((item, i) => {
@@ -2334,45 +2254,39 @@ ${instructionText}`;
                     return `${i + 1}. ${item.task.title}${item.task.time ? ` (${item.task.time})` : ''} - ${item.reason}${stuckMarker}`;
                   }).join('\n')
                 : '';
-              
+
               const importantSection = focusAnalysis.importantTasks.length > 0
                 ? (isRussian ? '⭐ ВАЖНЫЕ ЗАДАЧИ (требуют внимания):' : '⭐ IMPORTANT TASKS (require attention):') +
-                  '\n' + focusAnalysis.importantTasks.slice(0, 5).map((item, i) => 
+                  '\n' + focusAnalysis.importantTasks.slice(0, 5).map((item, i) =>
                     `${i + 1}. ${item.task.title}${item.task.time ? ` (${item.task.time})` : ''} - ${item.reason}`
                   ).join('\n')
                 : '';
-              
+
               const upcomingSection = focusAnalysis.upcomingImportantTasks.length > 0
                 ? (isRussian ? '📅 ВАЖНЫЕ ЗАДАЧИ НА БЛИЖАЙШИЕ ДНИ:' : '📅 IMPORTANT TASKS FOR UPCOMING DAYS:') +
-                  '\n' + focusAnalysis.upcomingImportantTasks.slice(0, 3).map((item, i) => 
+                  '\n' + focusAnalysis.upcomingImportantTasks.slice(0, 3).map((item, i) =>
                     `${i + 1}. ${item.task.title}${item.task.time ? ` (${item.task.time})` : ''} - ${item.reason}`
                   ).join('\n')
                 : '';
-              
+
               // Проверяем, есть ли хоть какие-то задачи
               const hasAnyTasks = urgentSection || stuckSection || inProgressSection || importantSection || upcomingSection;
-              console.log('[Focus Priorities] Has any tasks to show:', hasAnyTasks ? 'YES' : 'NO');
-              console.log('[Focus Priorities] Sections:', {
-                urgent: !!urgentSection,
-                stuck: !!stuckSection,
-                inProgress: !!inProgressSection,
-                important: !!importantSection,
-                upcoming: !!upcomingSection
-              });
-              
+
+
+
               // Формируем дополнительные инструкции в зависимости от контекста
               const stuckTasksNote = focusAnalysis.stuckTasks.length > 0
-                ? (isRussian 
+                ? (isRussian
                     ? '- Обрати внимание на ЗАВИСШИЕ задачи (⚠️) - они в процессе слишком долго и требуют завершения или пересмотра\n   - Если есть зависшие задачи, мягко упомяни их, но не делай их главным приоритетом, если есть более срочные дела\n   - Для зависших задач: предложи либо завершить их, либо отложить на завтра, если они не критичны\n   - Зависшие задачи (⚠️) требуют внимания, но не должны перекрывать более срочные дела'
                     : '- Pay attention to STUCK tasks (⚠️) - they have been in progress too long and need completion or review\n   - If there are stuck tasks, gently mention them, but don\'t make them the main priority if there are more urgent matters\n   - For stuck tasks: suggest either completing them or postponing to tomorrow if they\'re not critical\n   - Stuck tasks (⚠️) require attention but shouldn\'t overshadow more urgent matters')
                 : '';
-              
+
               const eveningNote = focusAnalysis.isEvening
                 ? (isRussian
                     ? '- Учитывай, что сейчас вечер (после 23:00) - вечерние задачи (сон, отдых) сохраняют приоритет\n   - Вечером сохраняй "человечный" подход: вечерние задачи (сон и т.д.) остаются важными'
                     : '- Consider that it\'s evening (after 23:00) - evening tasks (sleep, rest) maintain priority\n   - In the evening, maintain a "human" approach: evening tasks (sleep, etc.) remain important')
                 : '';
-              
+
               // Разные инструкции в зависимости от того, есть ли задачи
               const instructionText = !hasAnyTasks
                 ? (isRussian
@@ -2469,7 +2383,7 @@ IMPORTANT:
 - Focus on what needs to be done NOW, not general recommendations
 - If there are urgent tasks (🚨), they should be prioritized
 ${stuckTasksNote ? `- ${stuckTasksNote.split('\n   ')[3] || stuckTasksNote.split('\n   ')[stuckTasksNote.split('\n   ').length - 1]}` : ''}`;
-              
+
               // Если нет задач, упрощаем промпт
               if (!hasAnyTasks) {
                 enhancedMessage = `${focusText}
@@ -2486,76 +2400,59 @@ ${upcomingSection ? `\n${upcomingSection}\n` : ''}
 
 ${instructionText}`;
               }
-              
-              console.log('[Focus Priorities] Enhanced message (prompt):', enhancedMessage);
+
+
             } catch (focusError) {
               console.error('[Focus Priorities] Error in focus analysis:', focusError);
               enhancedMessage = suggestionText;
             }
           }
-          
+
           // Получаем задачи за сегодня (для анализа продуктивности)
           const todayTasks = allTasks.filter(task => {
             if (!task.date) {
               if (!isProductivityAnalysis) return false;
-              console.log('[Productivity Analysis] Task filtered out (no date):', task.title);
+
               return false;
             }
             const isToday = isSameDay(task.date, todayDate);
             if (!isToday && isProductivityAnalysis) {
-              console.log('[Productivity Analysis] Task filtered out (not today):', task.title, `date: ${task.date.year}-${task.date.month}-${task.date.day}`);
+
             }
             return isToday;
           });
-          
+
           // ЛОГИРОВАНИЕ: Задачи за сегодня
           if (isProductivityAnalysis) {
-            console.log('[Productivity Analysis] Today tasks count:', todayTasks.length);
-            console.log('[Productivity Analysis] Today tasks:', todayTasks.map(t => ({
-              title: t.title,
-              date: t.date ? `${t.date.year}-${t.date.month}-${t.date.day}` : 'null',
-              status: t.status || 'todo',
-              time: t.time || 'no time'
-            })));
+
+
           }
-          
+
           // Если это запрос на анализ продуктивности, выполняем специальный анализ
           if (isProductivityAnalysis) {
             try {
               const analysis = analyzeTodayProductivity(todayTasks);
-              
+
               // ЛОГИРОВАНИЕ: Результат анализа
-              console.log('[Productivity Analysis] Analysis result:', {
-                totalTasks: analysis.totalTasks,
-                completedCount: analysis.completedCount,
-                inProgressCount: analysis.inProgressCount,
-                todoCount: analysis.todoCount,
-                completionRate: analysis.completionRate,
-                productivityScore: analysis.productivityScore,
-                completedTasks: analysis.completedTasks,
-                inProgressTasks: analysis.inProgressTasks,
-                todoTasks: analysis.todoTasks,
-                delayedTasks: analysis.delayedTasks,
-                upcomingTasks: analysis.upcomingTasks
-              });
-              
+
+
               // Формируем детальный промпт для анализа продуктивности
               const currentTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
               // Преобразуем CalendarDate в обычный Date для форматирования
               const todayJsDate = todayDate.toDate(getLocalTimeZone());
-              const currentDateFormatted = new Intl.DateTimeFormat(locale, { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+              const currentDateFormatted = new Intl.DateTimeFormat(locale, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
               }).format(todayJsDate);
-            
+
             // Мультиязычные тексты
             const isRussian = language === 'ru';
-            const summaryText = isRussian 
+            const summaryText = isRussian
               ? `Подведи итоги за сегодня (${currentDateFormatted}, сейчас ${currentTime}) и проанализируй мою продуктивность.`
               : `Summarize today's progress (${currentDateFormatted}, current time ${currentTime}) and analyze my productivity.`;
-            
+
             const statsHeader = isRussian ? '=== СТАТИСТИКА ЗА СЕГОДНЯ ===' : '=== TODAY\'S STATISTICS ===';
             const totalText = isRussian ? 'Всего задач:' : 'Total tasks:';
             const completedText = isRussian ? 'Выполнено:' : 'Completed:';
@@ -2563,22 +2460,22 @@ ${instructionText}`;
             const todoText = isRussian ? 'К выполнению:' : 'To do:';
             const completionRateText = isRussian ? 'Процент выполнения:' : 'Completion rate:';
             const productivityScoreText = isRussian ? 'Оценка продуктивности:' : 'Productivity score:';
-            
+
             // Формируем строку с оценкой продуктивности
-            const productivityScoreLine = analysis.productivityScore !== null 
+            const productivityScoreLine = analysis.productivityScore !== null
               ? `⭐ ${productivityScoreText} ${analysis.productivityScore}/10`
               : `⭐ ${productivityScoreText} ${isRussian ? 'Нет задач для оценки' : 'No tasks to evaluate'}`;
-            
+
             const completedHeader = isRussian ? '=== ВЫПОЛНЕННЫЕ ЗАДАЧИ ===' : '=== COMPLETED TASKS ===';
             const inProgressHeader = isRussian ? '=== ЗАДАЧИ В ПРОЦЕССЕ ===' : '=== TASKS IN PROGRESS ===';
             const todoHeader = isRussian ? '=== НЕВЫПОЛНЕННЫЕ ЗАДАЧИ ===' : '=== UNCOMPLETED TASKS ===';
-            const delayedHeader = isRussian 
+            const delayedHeader = isRussian
               ? '⚠️ ЗАДЕРЖАННЫЕ ЗАДАЧИ (время прошло, но не выполнены):'
               : '⚠️ DELAYED TASKS (time has passed but not completed):';
-            const upcomingHeader = isRussian 
+            const upcomingHeader = isRussian
               ? '⏰ ЗАДАЧИ, КОТОРЫЕ ЕЩЕ МОЖНО ВЫПОЛНИТЬ СЕГОДНЯ (время еще не наступило):'
               : '⏰ TASKS THAT CAN STILL BE DONE TODAY (time has not come yet):';
-            
+
             const instructionHeader = isRussian ? '=== ИНСТРУКЦИЯ ===' : '=== INSTRUCTIONS ===';
             const instructionText = isRussian
               ? `ВАЖНО: ТЕКУЩЕЕ ВРЕМЯ: ${currentTime}. Учитывай это при анализе!
@@ -2615,7 +2512,7 @@ CRITICALLY IMPORTANT:
 - Recommendations for tomorrow should concern ONLY tasks whose time has already passed or that definitely cannot be done today
 
 Be specific, mention task names from the list above. Be brief and to the point (maximum 5-6 sentences).`;
-            
+
             enhancedMessage = `${summaryText}
 
 ${statsHeader}
@@ -2638,19 +2535,19 @@ ${analysis.upcomingTasks.length > 0 ? `\n${upcomingHeader}\n${analysis.upcomingT
 
 ${instructionHeader}
 ${instructionText}`;
-              
+
               // ЛОГИРОВАНИЕ: Сформированный промпт
-              console.log('[Productivity Analysis] Enhanced message (prompt):', enhancedMessage);
+
             } catch (analysisError) {
               console.error('[Productivity Analysis] Error in productivity analysis:', analysisError);
               // В случае ошибки используем базовый промпт, но все равно передаем задачи в контексте
               enhancedMessage = suggestionText;
             }
           }
-          
+
           // Получаем задачи без даты (pending)
           const pendingTasks = allTasks.filter(task => !task.date);
-          
+
           // Получаем задачи на ближайшие дни (сегодня + 7 дней)
           const upcomingTasks = allTasks.filter(task => {
             if (!task.date) return false;
@@ -2665,17 +2562,17 @@ ${instructionText}`;
             const daysDiff = taskDate.day - todayDate.day;
             return daysDiff >= 0 && daysDiff <= 7;
           });
-          
+
           // Формируем контекст: сегодняшние задачи + задачи без даты
           const allRelevantTasks = [...todayTasks, ...pendingTasks];
-          
+
           tasksContext = allRelevantTasks.map(task => ({
             title: task.title,
             status: task.status,
             time: task.time,
             date: task.date?.toString() || 'без даты',
           }));
-          
+
           // Добавляем статистику в контекст
           const stats = {
             todayCount: todayTasks.length,
@@ -2686,19 +2583,19 @@ ${instructionText}`;
             inProgressToday: todayTasks.filter(t => t.status === 'in-progress').length,
             todoToday: todayTasks.filter(t => !t.status || t.status === 'todo').length,
           };
-          
+
           // Добавляем статистику как дополнительное поле
           (tasksContext as any).stats = stats;
-          
+
           // ЛОГИРОВАНИЕ: Контекст задач для ИИ
-          console.log('[Productivity Analysis] Tasks context sent to AI:', tasksContext);
-          console.log('[Productivity Analysis] Stats in context:', stats);
-          console.log('[Productivity Analysis] ===== END ANALYSIS =====');
+
+
+
         } catch (error) {
           console.error('Error loading tasks:', error);
         }
       }
-      
+
       // Формируем историю сообщений для поддержки контекста всего чата
       // Исключаем служебные сообщения типа 'thinking'
       const conversationHistory = messages
@@ -2713,12 +2610,12 @@ ${instructionText}`;
         }));
 
       // ЛОГИРОВАНИЕ: Перед вызовом ИИ
-      console.log('[Productivity Analysis] Calling AI with:');
-      console.log('[Productivity Analysis] - Model:', selectedModel);
-      console.log('[Productivity Analysis] - Enhanced message length:', enhancedMessage.length);
-      console.log('[Productivity Analysis] - Conversation history length:', conversationHistory.length);
-      console.log('[Productivity Analysis] - Tasks context:', tasksContext);
-      
+
+
+
+
+
+
       const data = await callAI(
         enhancedMessage,
         selectedModel,
@@ -2727,16 +2624,16 @@ ${instructionText}`;
         tasksContext,
         language
       );
-      
+
       // ЛОГИРОВАНИЕ: Ответ от ИИ
-      console.log('[Productivity Analysis] AI response received:', data.response);
+
 
       const assistantMessage = {
         id: genId(),
         role: 'assistant' as const,
         content: data.response || t('chat.errors.cannotProcess'),
       };
-      
+
       // Заменяем сообщение загрузки на реальный ответ
       setMessages((prev) => {
         const filtered = prev.filter((msg) => msg.id !== loadingMessageId);
@@ -2758,11 +2655,11 @@ ${instructionText}`;
         id: genId(),
         role: 'assistant' as const,
         content:
-              errorMessage.includes('VITE_DEEPSEEK_API_KEY') || errorMessage.includes('VITE_OPENROUTER_API_KEY') || errorMessage.includes('VITE_GOOGLE_API_KEY') || errorMessage.includes('is not set')
-                ? 'API keys not configured: add VITE_DEEPSEEK_API_KEY, VITE_GOOGLE_API_KEY, or VITE_OPENROUTER_API_KEY to .env file and restart dev server.'
+              errorMessage.includes('API_KEY_MISSING')
+                ? (language === 'ru' ? 'Добавьте ключ API в настройках, чтобы использовать ИИ.' : 'Add an API key in Settings to use AI.')
                 : errorMessage || t('chat.errors.generic'),
       };
-      
+
       // Удаляем сообщение загрузки и добавляем ошибку
       setMessages((prev) => {
         const filtered = prev.filter((msg) => {
@@ -2772,11 +2669,11 @@ ${instructionText}`;
         });
         return [...filtered, errorMsg];
       });
-      
+
       // Сохраняем в Firestore асинхронно
       const suggestionMsg = { role: 'user' as const, content: suggestionText, id: genId() };
       const newMessages = [suggestionMsg, errorMsg];
-      
+
       upsertChat({
         title: suggestionText.slice(0, 30) || 'New chat',
         preview: suggestionText.slice(0, 50),
@@ -2834,7 +2731,7 @@ ${instructionText}`;
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
                 {t('chat.welcomeSubtitle')}
               </p>
-              
+
               <div className="mt-6">
                 <h3 className="text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wide mb-3">
                   {t('chat.suggested')}
@@ -2923,7 +2820,7 @@ ${instructionText}`;
                         <div className="markdown-content">
                           {message.content.includes('[перейдите на Plus](#upgrade-to-plus)') || message.content.includes('[upgrade to Plus](#upgrade-to-plus)') ? (
                             <p>
-                              {language === 'ru' 
+                              {language === 'ru'
                                 ? (
                                   <>
                                     Лимит исчерпан для этой модели (5 запросов всего). Попробуйте другую модель или{' '}
@@ -2953,7 +2850,7 @@ ${instructionText}`;
                               }
                             </p>
                           ) : (
-                            <ReactMarkdown 
+                            <ReactMarkdown
                               remarkPlugins={[remarkGfm]}
                               components={{
                                 a: ({ node, ...props }) => {
@@ -3047,15 +2944,15 @@ ${instructionText}`;
               >
                 {/* Provider icon */}
                 {selectedModel === 'Google Flash' ? (
-                  <img 
-                    src="/Google-Logo.svg" 
-                    alt="Google" 
+                  <img
+                    src="/Google-Logo.svg"
+                    alt="Google"
                     className="w-4 h-4 flex-shrink-0 object-contain"
                   />
                 ) : (
-                  <img 
-                    src="/DeepSeek-Logo.svg" 
-                    alt="DeepSeek" 
+                  <img
+                    src="/DeepSeek-Logo.svg"
+                    alt="DeepSeek"
                     className="w-4 h-4 flex-shrink-0 object-contain"
                   />
                 )}
@@ -3073,10 +2970,10 @@ ${instructionText}`;
                     const isSelected = selectedModel === model.value;
                     const isGoogle = model.value === 'Google Flash';
                     const isReasoner = model.value === 'DeepSeek Reasoner';
-                    
+
                     // Используем акцентный цвет из темы, если пользователь авторизован, иначе синий
                     const activeColor = user ? accentColor : 'blue';
-                    
+
                     // Функции для получения классов цветов на основе активного цвета
                     const getSelectedBorderClasses = (color: string) => {
                       const borderMap: Record<string, string> = {
@@ -3093,7 +2990,7 @@ ${instructionText}`;
                       };
                       return borderMap[color] || borderMap.blue;
                     };
-                    
+
                     const getSelectedTextClasses = (color: string) => {
                       const textMap: Record<string, string> = {
                         red: 'text-red-500 dark:text-red-400',
@@ -3109,7 +3006,7 @@ ${instructionText}`;
                       };
                       return textMap[color] || textMap.blue;
                     };
-                    
+
                     const getSelectedTextLightClasses = (color: string) => {
                       const textMap: Record<string, string> = {
                         red: 'text-red-400 dark:text-red-300',
@@ -3125,7 +3022,7 @@ ${instructionText}`;
                       };
                       return textMap[color] || textMap.blue;
                     };
-                    
+
                     const getSelectedBadgeClasses = (color: string) => {
                       const badgeMap: Record<string, string> = {
                         red: 'bg-red-600 dark:bg-red-500',
@@ -3141,7 +3038,7 @@ ${instructionText}`;
                       };
                       return badgeMap[color] || badgeMap.blue;
                     };
-                    
+
                     return (
                     <div key={model.value}>
                       <button
@@ -3165,19 +3062,19 @@ ${instructionText}`;
                       >
                         {/* Provider icon */}
                         {isGoogle ? (
-                        <img 
-                          src="/Google-Logo.svg" 
-                          alt="Google" 
+                        <img
+                          src="/Google-Logo.svg"
+                          alt="Google"
                             className="w-6 h-6 flex-shrink-0 object-contain"
                         />
                       ) : (
-                        <img 
-                          src="/DeepSeek-Logo.svg" 
-                          alt="DeepSeek" 
+                        <img
+                          src="/DeepSeek-Logo.svg"
+                          alt="DeepSeek"
                             className="w-6 h-6 flex-shrink-0 object-contain"
                         />
                       )}
-                        
+
                         {/* Model info */}
                       <div className="flex flex-col min-w-0 flex-1">
                           <div className="flex items-center gap-2">
@@ -3198,15 +3095,15 @@ ${instructionText}`;
                             {model.description}
                           </span>
                         </div>
-                        
+
                         {/* Remaining count */}
                         <span className={`text-[11px] whitespace-nowrap ml-auto ${
                           isSelected ? getSelectedTextLightClasses(activeColor) : 'text-gray-500 dark:text-gray-400'
                         }`}>
                           {(() => {
                             const modelRemaining = modelRemainingCounts[model.value] ?? messagesRemaining;
-                            return modelRemaining === Infinity 
-                              ? (language === 'ru' ? 'Безлимит' : 'Unlimited')
+                            return modelRemaining === Infinity
+                              ? (language === 'ru' ? 'По тарифу API' : 'Provider pricing')
                               : modelRemaining === 0
                               ? (language === 'ru' ? 'Лимит исчерпан' : 'Limit reached')
                               : `${modelRemaining} ${language === 'ru' ? 'осталось' : 'left'}`
@@ -3252,9 +3149,9 @@ ${instructionText}`;
                       const isSelected = selectedModel === model.value;
                       const isGoogle = model.value === 'Google Flash';
                       const isReasoner = model.value === 'DeepSeek Reasoner';
-                      
+
                       const activeColor = user ? accentColor : 'blue';
-                      
+
                       const getSelectedBorderClasses = (color: string) => {
                         const borderMap: Record<string, string> = {
                           red: 'border-l-2 border-red-500',
@@ -3270,7 +3167,7 @@ ${instructionText}`;
                         };
                         return borderMap[color] || borderMap.blue;
                       };
-                      
+
                       const getSelectedTextClasses = (color: string) => {
                         const textMap: Record<string, string> = {
                           red: 'text-red-500 dark:text-red-400',
@@ -3286,7 +3183,7 @@ ${instructionText}`;
                         };
                         return textMap[color] || textMap.blue;
                       };
-                      
+
                       const getSelectedTextLightClasses = (color: string) => {
                         const textMap: Record<string, string> = {
                           red: 'text-red-400 dark:text-red-300',
@@ -3302,7 +3199,7 @@ ${instructionText}`;
                         };
                         return textMap[color] || textMap.blue;
                       };
-                      
+
                       const getSelectedBadgeClasses = (color: string) => {
                         const badgeMap: Record<string, string> = {
                           red: 'bg-red-600 dark:bg-red-500',
@@ -3318,7 +3215,7 @@ ${instructionText}`;
                         };
                         return badgeMap[color] || badgeMap.blue;
                       };
-                      
+
                       return (
                         <div key={model.value}>
                           <button
@@ -3343,19 +3240,19 @@ ${instructionText}`;
                             } ${index > 0 ? 'border-t border-gray-100 dark:border-gray-700' : ''}`}
                           >
                           {isGoogle ? (
-                            <img 
-                              src="/Google-Logo.svg" 
-                              alt="Google" 
+                            <img
+                              src="/Google-Logo.svg"
+                              alt="Google"
                               className="w-6 h-6 flex-shrink-0 object-contain"
                             />
               ) : (
-                            <img 
-                              src="/DeepSeek-Logo.svg" 
-                              alt="DeepSeek" 
+                            <img
+                              src="/DeepSeek-Logo.svg"
+                              alt="DeepSeek"
                               className="w-6 h-6 flex-shrink-0 object-contain"
                             />
                           )}
-                          
+
                           <div className="flex flex-col min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               <span className={`font-medium text-sm truncate ${
@@ -3375,14 +3272,14 @@ ${instructionText}`;
                               {model.description}
                             </span>
             </div>
-                          
+
                           <span className={`text-[11px] whitespace-nowrap ml-auto ${
                             isSelected ? getSelectedTextLightClasses(activeColor) : 'text-gray-500 dark:text-gray-400'
                           }`}>
                             {(() => {
                               const modelRemaining = modelRemainingCounts[model.value] ?? messagesRemaining;
-                              return modelRemaining === Infinity 
-                                ? (language === 'ru' ? 'Безлимит' : 'Unlimited')
+                              return modelRemaining === Infinity
+                                ? (language === 'ru' ? 'По тарифу API' : 'Provider pricing')
                                 : modelRemaining === 0
                                 ? (language === 'ru' ? 'Лимит исчерпан' : 'Limit reached')
                                 : `${modelRemaining} ${language === 'ru' ? 'осталось' : 'left'}`
@@ -3514,7 +3411,7 @@ ${instructionText}`;
               {language === 'ru' ? 'Удалить чат?' : 'Delete chat?'}
             </h3>
             <p className="text-gray-700 dark:text-gray-300 mb-6">
-              {language === 'ru' 
+              {language === 'ru'
                 ? 'Вы уверены, что хотите удалить этот чат? Это действие нельзя отменить.'
                 : 'Are you sure you want to delete this chat? This action cannot be undone.'}
             </p>

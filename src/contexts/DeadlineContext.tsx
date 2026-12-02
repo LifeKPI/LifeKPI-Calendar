@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useRef } from 'react';
-import { useAuth } from './AuthContext';
-import { loadTasksFromCache, listenUserTasks, type UserTask } from '@/services/tasks';
+import { LOCAL_USER } from '@/services/localIdentity';
+import { listenUserTasks, type UserTask } from '@/services/tasks';
 import { checkDeadlines, formatTimeUntil, wasReminderShown, markReminderAsShown, type DeadlineInfo } from '@/services/deadlineReminder';
 import toast, { type Toast } from 'react-hot-toast';
 import { useLanguage } from './LanguageContext';
@@ -28,7 +28,7 @@ interface DeadlineProviderProps {
 }
 
 export const DeadlineProvider = ({ children }: DeadlineProviderProps) => {
-  const { user } = useAuth();
+  const user = LOCAL_USER;
   const { language } = useLanguage();
   const [deadlines, setDeadlines] = useState<DeadlineInfo[]>([]);
   const [tasks, setTasks] = useState<UserTask[]>([]);
@@ -46,12 +46,6 @@ export const DeadlineProvider = ({ children }: DeadlineProviderProps) => {
       setTasks([]);
       setDeadlines([]);
       return;
-    }
-
-    // Загружаем из кеша сразу
-    const cachedTasks = loadTasksFromCache(user.uid);
-    if (cachedTasks) {
-      setTasks(cachedTasks);
     }
 
     // Подписываемся на обновления из Firestore

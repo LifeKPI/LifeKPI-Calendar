@@ -24,11 +24,10 @@ import { Bot, GripVertical } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type { Language } from '@/types';
 import { useTheme } from '@/contexts/ThemeContext';
-import { useAuth } from '@/contexts/AuthContext';
-import { useAuthModal } from '@/contexts/AuthModalContext';
+import { LOCAL_USER } from '@/services/localIdentity';
 import { useCalendar } from '@/contexts/CalendarContext';
 import { useSidebar } from '@/contexts/SidebarContext';
-import { listenUserTasks, upsertTask, patchTask, removeTask, loadTasksFromCache, type UserTask } from '@/services/tasks';
+import { listenUserTasks, upsertTask, patchTask, removeTask, type UserTask } from '@/services/tasks';
 import toast from 'react-hot-toast';
 import { getAccentTextBaseClasses, getAccentButtonClasses, getAccentFocusRingClasses, getAccentBorderBaseClasses, getAccentDashedBorderClasses, getAccentCellHoverClasses } from '@/utils/theme';
 
@@ -59,23 +58,28 @@ interface CalendarViewProps {
   onRegisterUpdateTask?: (fn: ((taskTitle: string, updates: { status?: TaskStatus; time?: string }) => Promise<boolean>) | null) => void;
 }
 
+function reportStorageError(error: unknown) {
+  console.error('Local storage error:', error);
+  toast.error(localStorage.getItem('language') === 'ru'
+    ? 'Не удалось сохранить задачу в браузере.'
+    : 'Could not save the task in this browser.');
+}
+
 export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChatVisible = true, variant = 'full', onRegisterAddTask, onRegisterUpdateTask }) => {
   const { language, t } = useLanguage();
   const { accentColor } = useTheme();
-  const { user } = useAuth();
-  const { requireAuth } = useAuthModal();
+  const user = LOCAL_USER;
   const { setOnAddTask, setOnToggleTasks, isTasksHidden: contextIsTasksHidden } = useCalendar();
   const { sidebarOpen } = useSidebar(); // Теперь безопасно, так как useSidebar возвращает значения по умолчанию
   const isBackground = variant === 'background';
-  const syncWarnedRef = useRef(false);
-  
+
   // Генерация уникального ID для задач (как в AIChatPanel)
   const genTaskId = useCallback(() => {
     return typeof crypto !== 'undefined' && 'randomUUID' in crypto
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   }, []);
-  
+
   // Преобразуем язык в локаль для форматирования дат
   const localeMap: Record<Language, string> = {
     en: 'en-US',
@@ -209,72 +213,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
   // - authed user: realtime tasks from Firestore
   const [events, setEvents] = useState<CalendarEvent[]>(() => (isBackground || !user ? createDemoEvents() : []));
 
-  // Realtime sync tasks for authenticated users
+  // Read and observe local tasks in this browser.
   useEffect(() => {
     if (isBackground) return;
-    if (!user?.uid) {
-      setEvents(createDemoEvents());
-      return;
-    }
-
-    // Clear demo immediately when user is present (avoids "demo stays after login")
-    setEvents([]);
-
-    // Try to load from cache first for instant display (offline support)
-    const cachedTasks = loadTasksFromCache(user.uid);
-    if (cachedTasks && cachedTasks.length > 0) {
-      const mapped: CalendarEvent[] = cachedTasks.map((t) => ({
-        id: t.id,
-        title: t.title,
-        date: t.date,
-        time: t.time,
-        type: 'to-do',
-        status: t.status,
-        order: t.order,
-      }));
-      setEvents(mapped);
-    }
-
-    const unsub = listenUserTasks(
-      user.uid,
-      (tasks: UserTask[]) => {
-      const mapped: CalendarEvent[] = tasks.map((t) => ({
-        id: t.id,
-        title: t.title,
-        date: t.date,
-        time: t.time,
-        type: 'to-do',
-        status: t.status,
-        order: t.order,
-      }));
-      // Мержим с локальными изменениями вместо полной замены
-      // Это предотвращает потерю задач, которые были созданы локально, но еще не синхронизированы
-      setEvents((prevEvents) => {
-        // Создаем Map для быстрого поиска задач из Firestore
-        const firestoreTasksMap = new Map(mapped.map(t => [t.id, t]));
-        // Находим локальные задачи, которых еще нет в Firestore (оптимистичные обновления)
-        const localOnlyTasks = prevEvents.filter(e => !firestoreTasksMap.has(e.id));
-        // Объединяем: сначала задачи из Firestore, потом локальные (которые еще не синхронизировались)
-        return [...mapped, ...localOnlyTasks];
-      });
-      // If tasks were hidden, show them after sync to avoid "nothing happened" feeling
-      setIsTasksHidden(false);
-      },
-      (err) => {
-        const code = (err as any)?.code;
-        if (code === 'permission-denied' && !syncWarnedRef.current) {
-          syncWarnedRef.current = true;
-          toast.error('Нет доступа к Firestore для задач. Опубликуй правила Firestore (users/{uid}/tasks).');
-        } else if ((code === 'unavailable' || code === 'deadline-exceeded') && cachedTasks && cachedTasks.length > 0) {
-          // Silent offline mode - using cached data
-          console.log('[calendar] Using cached tasks - offline mode');
-        }
-      },
-    );
-
-    return () => unsub();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid, isBackground]);
+    let warned = false;
+    return listenUserTasks(user.uid, (tasks: UserTask[]) => {
+      setEvents(tasks.map(task => ({
+        id: task.id, title: task.title, date: task.date, time: task.time,
+        type: 'to-do', status: task.status, order: task.order,
+      })));
+    }, () => {
+      if (!warned) {
+        warned = true;
+        toast.error(language === 'ru'
+          ? 'Не удалось прочитать задачи в этом браузере.'
+          : 'Could not read tasks in this browser.');
+      }
+    });
+  }, [isBackground, language]);
 
   // Keep demo content updated when language/locale changes (auth pages background is non-interactive)
   useEffect(() => {
@@ -302,7 +258,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
   // Состояние для inline редактирования задачи
   const [editingCell, setEditingCell] = useState<{ date: CalendarDate | null; index: number } | null>(null);
   const [editingText, setEditingText] = useState('');
-  
+
   // Состояние для создания задачи в мобильной версии
   const [mobileEditingDate, setMobileEditingDate] = useState<CalendarDate | null>(null);
   const [mobileEditingRowIndex, setMobileEditingRowIndex] = useState<number | null>(null);
@@ -329,7 +285,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
   const [editingTaskTitle, setEditingTaskTitle] = useState('');
   const taskTitleInputRef = useRef<HTMLInputElement>(null);
   const lastMobileTapRef = useRef<{ eventId: string | null; ts: number }>({ eventId: null, ts: 0 });
-  
+
   // Ref для мобильного поля ввода
   useEffect(() => {
     if (mobileEditingDate && mobileEditingRowIndex !== null && mobileInputRef.current) {
@@ -348,7 +304,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
 
   // Состояние для отслеживания скролла в блоках дней
   const [scrollableBlocks, setScrollableBlocks] = useState<Map<string, boolean>>(new Map());
-  
+
   // Состояние для процента прокрутки каждого контейнера
   const [scrollProgress, setScrollProgress] = useState<Map<string, number>>(new Map());
 
@@ -369,12 +325,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
   useEffect(() => {
     setIsTasksHidden(contextIsTasksHidden);
   }, [contextIsTasksHidden]);
-  
+
   // Функция для проверки скролла контейнера
   const checkScrollable = (key: string, element: HTMLDivElement | null) => {
     if (!element) return;
     const isScrollable = element.scrollHeight > element.clientHeight;
-    
+
     // Вычисляем начальный прогресс
     if (isScrollable) {
       const scrollTop = element.scrollTop;
@@ -382,14 +338,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
       const clientHeight = element.clientHeight;
       const maxScroll = scrollHeight - clientHeight;
       const progress = maxScroll > 0 ? (scrollTop / maxScroll) * 100 : 0;
-      
+
       setScrollProgress(prev => {
         const newMap = new Map(prev);
         newMap.set(key, progress);
         return newMap;
       });
     }
-    
+
     setScrollableBlocks(prev => {
       const prevScrollable = prev.get(key) === true;
       if (prevScrollable === isScrollable) return prev;
@@ -402,19 +358,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
       return newMap;
     });
   };
-  
+
   // Обработчик скролла
   const handleScroll = (key: string) => (e: React.UIEvent<HTMLDivElement>) => {
     const element = e.currentTarget;
     const isScrollable = element.scrollHeight > element.clientHeight;
-    
+
     // Вычисляем процент прокрутки
     const scrollTop = element.scrollTop;
     const scrollHeight = element.scrollHeight;
     const clientHeight = element.clientHeight;
     const maxScroll = scrollHeight - clientHeight;
     const progress = maxScroll > 0 ? (scrollTop / maxScroll) * 100 : 0;
-    
+
     setScrollableBlocks(prev => {
       const prevScrollable = prev.get(key) === true;
       if (prevScrollable === isScrollable) return prev;
@@ -426,7 +382,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
       }
       return newMap;
     });
-    
+
     setScrollProgress(prev => {
       const newMap = new Map(prev);
       if (isScrollable) {
@@ -437,8 +393,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
       return newMap;
     });
   };
-  
-  
+
+
 
   const monthLabel = useMemo(() => {
     const jsDate = displayedWeekStart.toDate(getLocalTimeZone());
@@ -446,12 +402,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
       month: 'long',
       year: 'numeric',
     }).format(jsDate);
-    
+
     // Капитализируем первую букву месяца для русской локали
     if (language === 'ru') {
       label = label.charAt(0).toUpperCase() + label.slice(1);
     }
-    
+
     return label;
   }, [displayedWeekStart, locale, language]);
 
@@ -483,17 +439,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
 
   const handleEmptyCellClick = (date: CalendarDate | null, index: number) => {
     if (isBackground) return;
-    if (!requireAuth('register')) return;
-    
+
+
     // Сохраняем текущую задачу, если есть незавершенное редактирование
     // Сохраняем текущие значения перед изменением состояния
     const currentEditingCell = editingCell;
     const currentEditingText = editingText;
-    
+
     // Сначала устанавливаем новую ячейку
     setEditingCell({ date, index });
     setEditingText('');
-    
+
     // Затем сохраняем предыдущую задачу, если она была
     // clearEditing = false, так как мы уже установили новую ячейку
     if (currentEditingCell && currentEditingText.trim()) {
@@ -504,7 +460,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
   // Вспомогательная функция для сохранения задачи с заданными параметрами
   const saveTaskWithParams = (cell: { date: CalendarDate | null; index: number }, text: string, clearEditing: boolean = true) => {
     if (!text.trim() || !cell) return;
-    if (!requireAuth('register')) return;
+
 
     // Calculate order for the new task
     const existingTasks = cell.date ? getEventsForDate(cell.date) : events.filter(e => e.date === null);
@@ -534,7 +490,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
         time: undefined,
         status: newEvent.status,
         order: newEvent.order,
-      }).catch(console.error);
+      }).catch(reportStorageError);
     }
   };
 
@@ -544,14 +500,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
   };
 
   const handleOpenModal = useCallback(() => {
-    if (!requireAuth('register')) return;
+
     const todayDate = today(getLocalTimeZone());
     setModalTaskDate(todayDate);
     setModalTaskTitle('');
     setModalTaskTime('');
     setIsModalOpen(true);
-  }, [requireAuth]);
-  
+  }, []);
+
   // Регистрируем функции в контексте для использования в sidebar
   useEffect(() => {
     setOnAddTask(() => handleOpenModal);
@@ -572,15 +528,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
 
   // Функция для добавления задачи (используется внутри компонента + вызывается из чата)
   const addTaskInternal = useCallback((title: string, date: CalendarDate | null, time?: string) => {
-    console.log('[CalendarView] addTaskInternal called with:', { title, date, time });
+
     if (!title.trim()) {
-      console.log('[CalendarView] addTaskInternal: title is empty, returning');
+
       return;
     }
-    if (!requireAuth('register')) {
-      console.log('[CalendarView] addTaskInternal: auth check failed, returning');
-      return;
-    }
+
 
     // Calculate order for the new task
     const existingTasks = date ? getEventsForDate(date) : events.filter(e => e.date === null);
@@ -596,22 +549,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
       order: maxOrder + 1,
     };
 
-    console.log('[CalendarView] addTaskInternal: Adding event to state:', newEvent);
+
     setEvents((prev) => {
       const updated = [...prev, newEvent];
-      console.log('[CalendarView] addTaskInternal: Events updated, new count:', updated.length);
+
       return updated;
     });
     // Чтобы пользователь ВИЗУАЛЬНО увидел добавление — переводим календарь на нужную неделю/день
     if (date) {
       setDisplayedWeekStart(startOfWeek(date, locale));
-      console.log('[CalendarView] addTaskInternal: Updated displayed week start to:', date);
+
     }
     // Если пользователь ранее скрыл задачи — показываем, иначе кажется, что "ничего не добавилось"
     setIsTasksHidden(false);
 
     if (user?.uid) {
-      console.log('[CalendarView] addTaskInternal: Saving task to Firebase for user:', user.uid);
+
       upsertTask(user.uid, {
         id: newEvent.id,
         title: newEvent.title,
@@ -619,15 +572,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
         time: newEvent.time,
         status: newEvent.status,
         order: newEvent.order,
-      }).then(() => {
-        console.log('[CalendarView] addTaskInternal: Task saved to Firebase successfully');
-      }).catch((error) => {
-        console.error('[CalendarView] addTaskInternal: Error saving task to Firebase:', error);
-      });
+      }).catch(reportStorageError);
     } else {
-      console.log('[CalendarView] addTaskInternal: No user UID, skipping Firebase save');
+
     }
-  }, [locale, requireAuth, user?.uid, genTaskId, events, getEventsForDate]);
+  }, [locale, user?.uid, genTaskId, events, getEventsForDate]);
 
   // Регистрируем функцию добавления задач для внешнего использования (чат/родитель)
   useEffect(() => {
@@ -649,17 +598,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
     updates: { status?: TaskStatus; time?: string; date?: CalendarDate }
   ): Promise<boolean> => {
     if (!user?.uid) return false;
-    
+
     // Ищем задачу по названию (нечувствительно к регистру, частичное совпадение)
     const lowerTitle = taskTitle.toLowerCase().trim();
     const foundTask = events.find(
       (event) => event.title.toLowerCase().includes(lowerTitle) || lowerTitle.includes(event.title.toLowerCase())
     );
-    
+
     if (!foundTask) {
       return false;
     }
-    
+
     // Если нужно переключить статус на "другой", определяем следующий статус
     // Проверяем, был ли передан статус 'todo' как маркер для переключения
     // (это происходит когда пользователь говорит "на другой" или "на следующий")
@@ -673,7 +622,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
         updates.status = 'todo';
       }
     }
-    
+
     // Обновляем задачу
     setEvents((prev) =>
       prev.map((event) =>
@@ -682,7 +631,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
           : event
       )
     );
-    
+
     // Сохраняем в Firestore
     try {
       await patchTask(user.uid, foundTask.id, updates);
@@ -739,7 +688,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
   };
 
   const handleTimeChange = (eventId: string, newTime: string) => {
-    if (!requireAuth('register')) return;
+
     setEvents((prev) =>
       prev.map((event) =>
         event.id === eventId ? { ...event, time: newTime || undefined } : event
@@ -748,7 +697,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
     setEditingTime(null);
 
     if (user?.uid) {
-      patchTask(user.uid, eventId, { time: newTime || undefined }).catch(console.error);
+      patchTask(user.uid, eventId, { time: newTime || undefined }).catch(reportStorageError);
     }
   };
 
@@ -764,7 +713,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
       return;
     }
     e.stopPropagation();
-    if (!requireAuth('register')) return;
+
     // Если уже редактируется другая задача, сначала завершаем её редактирование
     if (editingTaskId && editingTaskId !== eventId) {
       handleTaskTitleChange(editingTaskId, editingTaskTitle);
@@ -799,8 +748,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
 
   // Сохранение изменённого текста задачи
   const handleTaskTitleChange = (eventId: string, newTitle: string) => {
-    if (!requireAuth('register')) return;
-    
+
+
     const trimmedTitle = newTitle.trim();
     if (!trimmedTitle) {
       // Если текст пустой, отменяем редактирование
@@ -815,13 +764,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
         event.id === eventId ? { ...event, title: trimmedTitle } : event
       )
     );
-    
+
     setEditingTaskId(null);
     setEditingTaskTitle('');
 
     // Сохраняем в Firestore
     if (user?.uid) {
-      patchTask(user.uid, eventId, { title: trimmedTitle }).catch(console.error);
+      patchTask(user.uid, eventId, { title: trimmedTitle }).catch(reportStorageError);
     }
   };
 
@@ -868,10 +817,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
       if (!draggedTask || !draggedTask.date) return;
 
       const sourceDate = draggedTask.date;
-      
+
       // Определяем целевой день
       let targetDate: CalendarDate | null = null;
-      
+
       // Если over.id начинается с "droppable-day-", это droppable зона дня
       if (typeof over.id === 'string' && over.id.startsWith('droppable-day-')) {
         const dateStr = over.id.replace('droppable-day-', '');
@@ -888,7 +837,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
 
       const sourceTasks = getEventsForDate(sourceDate);
       const targetTasks = getEventsForDate(targetDate);
-      
+
       const sourceIndex = sourceTasks.findIndex((t) => t.id === active.id);
       if (sourceIndex < 0) return;
 
@@ -918,11 +867,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
 
         if (user?.uid) {
           // Обновляем исходный день
-          Promise.all(reorderedSource.map((task) => patchTask(user.uid!, task.id, { order: task.order }))).catch(console.error);
+          Promise.all(reorderedSource.map((task) => patchTask(user.uid!, task.id, { order: task.order }))).catch(reportStorageError);
           // Обновляем целевую задачу (меняем дату)
-          patchTask(user.uid!, draggedTask.id, { date: targetDate, order: reorderedTarget.length - 1 }).catch(console.error);
+          patchTask(user.uid!, draggedTask.id, { date: targetDate, order: reorderedTarget.length - 1 }).catch(reportStorageError);
           // Обновляем порядок в целевом дне
-          Promise.all(reorderedTarget.map((task) => patchTask(user.uid!, task.id, { order: task.order }))).catch(console.error);
+          Promise.all(reorderedTarget.map((task) => patchTask(user.uid!, task.id, { order: task.order }))).catch(reportStorageError);
         }
       } else {
         // Перетаскиваем внутри того же дня
@@ -940,7 +889,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
         });
 
         if (user?.uid) {
-          Promise.all(reordered.map((task) => patchTask(user.uid!, task.id, { order: task.order }))).catch(console.error);
+          Promise.all(reordered.map((task) => patchTask(user.uid!, task.id, { order: task.order }))).catch(reportStorageError);
         }
       }
     },
@@ -1170,7 +1119,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
 
     setDragInsertIndex(insertIndex);
     setDragInsertDate(date);
-    
+
     // Также обновляем dragOverDate для контейнера
     setDragOverDate(date);
   };
@@ -1219,7 +1168,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
         const updatePromises = updatedTasks.map(task =>
           patchTask(user.uid!, task.id, { order: task.order })
         );
-        Promise.all(updatePromises).catch(console.error);
+        Promise.all(updatePromises).catch(reportStorageError);
       }
     } else {
       // Перетаскивание между разными днями
@@ -1232,7 +1181,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
       );
 
       if (user?.uid) {
-        patchTask(user.uid, draggedEventId, { date: targetDate }).catch(console.error);
+        patchTask(user.uid, draggedEventId, { date: targetDate }).catch(reportStorageError);
       }
     }
 
@@ -1243,10 +1192,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
   };
 
   const handleToggleTaskStatus = (eventId: string, currentStatus?: TaskStatus) => {
-    if (!requireAuth('register')) return;
-    
+
+
     let nextStatus: TaskStatus;
-    
+
     if (!currentStatus || currentStatus === 'todo') {
       nextStatus = 'in-progress';
     } else if (currentStatus === 'in-progress') {
@@ -1262,20 +1211,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
     );
 
     if (user?.uid) {
-      patchTask(user.uid, eventId, { status: nextStatus }).catch(console.error);
+      patchTask(user.uid, eventId, { status: nextStatus }).catch(reportStorageError);
     }
   };
 
   const handleDeleteEvent = (eventId: string) => {
-    if (!requireAuth('register')) return;
-    
+
+
     // Проверяем настройку в localStorage
     const skipDeleteConfirm = localStorage.getItem('skipDeleteConfirm') === 'true';
-    
+
     if (skipDeleteConfirm) {
       // Если настройка включена, удаляем сразу
       setEvents((prev) => prev.filter((event) => event.id !== eventId));
-      if (user?.uid) removeTask(user.uid, eventId).catch(console.error);
+      if (user?.uid) removeTask(user.uid, eventId).catch(reportStorageError);
     } else {
       // Иначе открываем модальное окно подтверждения
       setEventToDelete(eventId);
@@ -1285,7 +1234,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
 
   const handleConfirmDelete = () => {
     if (!eventToDelete) return;
-    if (!requireAuth('register')) return;
+
 
     // Если чекбокс включен, сохраняем настройку
     if (dontShowAgain) {
@@ -1294,8 +1243,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
 
     // Удаляем событие
     setEvents((prev) => prev.filter((event) => event.id !== eventToDelete));
-    if (user?.uid) removeTask(user.uid, eventToDelete).catch(console.error);
-    
+    if (user?.uid) removeTask(user.uid, eventToDelete).catch(reportStorageError);
+
     // Закрываем модальное окно и сбрасываем состояние
     setIsDeleteConfirmOpen(false);
     setEventToDelete(null);
@@ -1436,7 +1385,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
               const dayJsDate = date.toDate(getLocalTimeZone());
               let dayMonth = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(dayJsDate);
               let dayWeekday = new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(dayJsDate);
-              
+
               // Капитализируем первую букву месяца для русской локали
               if (language === 'ru') {
                 // Капитализируем первую букву месяца после числа (например, "13 дек." -> "13 Дек.")
@@ -1519,8 +1468,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                       }
                     }}
                     className={`${dayEvents.length >= 6 ? 'overflow-y-auto overflow-x-visible' : 'overflow-visible'} flex flex-col custom-scrollbar bg-white dark:bg-transparent border-2 transition-colors ${
-                      dragOverDate && isSameDay(dragOverDate, date) 
-                        ? `${getAccentDashedBorderClasses(accentColor)} bg-blue-50 dark:bg-blue-900/20` 
+                      dragOverDate && isSameDay(dragOverDate, date)
+                        ? `${getAccentDashedBorderClasses(accentColor)} bg-blue-50 dark:bg-blue-900/20`
                         : 'border-transparent'
                     }`}
                     style={dayEvents.length > 0 ? { height: '336px', flexShrink: 0 } : { height: 'auto', flexShrink: 0 }}
@@ -1536,7 +1485,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                         const isEmpty = !event;
                         const cellIndex = rowIndex;
                         const isEditing = editingCell?.date && isSameDay(editingCell.date, date) && editingCell.index === cellIndex;
-                        
+
                         if (isEmpty && isTasksHidden) {
                           // Если задачи скрыты, показываем только разделитель
                           return (
@@ -2014,8 +1963,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                       }
                     }}
                     className={`${pendingEvents.length >= 6 ? 'overflow-y-auto overflow-x-visible' : 'overflow-visible'} flex flex-col custom-scrollbar bg-white dark:bg-transparent border-2 transition-colors ${
-                      dragOverDate === null && draggedEventId 
-                        ? `${getAccentDashedBorderClasses(accentColor)} bg-blue-50 dark:bg-blue-900/20` 
+                      dragOverDate === null && draggedEventId
+                        ? `${getAccentDashedBorderClasses(accentColor)} bg-blue-50 dark:bg-blue-900/20`
                         : 'border-transparent'
                     }`}
                     style={pendingEvents.length > 0 ? { height: '336px', flexShrink: 0 } : { height: 'auto', flexShrink: 0 }}
@@ -2233,7 +2182,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                                           time: undefined,
                                           status: newEvent.status,
                                           order: newEvent.order,
-                                        }).catch(console.error);
+                                        }).catch(reportStorageError);
                                       }
                                     }
                                     setEditingCell(null);
@@ -2265,7 +2214,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                                         time: undefined,
                                         status: newEvent.status,
                                         order: newEvent.order,
-                                      }).catch(console.error);
+                                      }).catch(reportStorageError);
                                     }
                                   }
                                   setEditingCell(null);
@@ -2305,20 +2254,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
               const dayEvents = getEventsForDate(date);
               const isTodayDate = isToday(date);
               const dayJsDate = date.toDate(getLocalTimeZone());
-              
+
               // Форматируем дату как "Dec 15 Mon" для мобильной версии
-              const dayMonth = new Intl.DateTimeFormat(locale === 'ru-RU' ? 'ru-RU' : 'en-US', { 
-                month: 'short', 
-                day: 'numeric' 
+              const dayMonth = new Intl.DateTimeFormat(locale === 'ru-RU' ? 'ru-RU' : 'en-US', {
+                month: 'short',
+                day: 'numeric'
               }).format(dayJsDate);
-              const dayWeekday = new Intl.DateTimeFormat(locale === 'ru-RU' ? 'ru-RU' : 'en-US', { 
-                weekday: 'short' 
+              const dayWeekday = new Intl.DateTimeFormat(locale === 'ru-RU' ? 'ru-RU' : 'en-US', {
+                weekday: 'short'
               }).format(dayJsDate);
-              
+
               return (
                 <div key={date.toString()} className="mb-6">
                   {/* Заголовок дня */}
-                  <div 
+                  <div
                     onClick={() => {
                       handleDayClick(date);
                     }}
@@ -2329,10 +2278,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                     </div>
                     {/* Оранжевая линия под текущим днем */}
                     {isTodayDate && (
-                      <div 
+                      <div
                         className={`mt-1 h-0.5 ${getAccentBorderBaseClasses(accentColor)}`}
-                        style={{ 
-                          backgroundColor: accentColor === 'orange' ? 'rgb(249 115 22)' : 
+                        style={{
+                          backgroundColor: accentColor === 'orange' ? 'rgb(249 115 22)' :
                                          accentColor === 'red' ? 'rgb(239 68 68)' :
                                          accentColor === 'green' ? 'rgb(34 197 94)' :
                                          accentColor === 'blue' ? 'rgb(59 130 246)' :
@@ -2347,7 +2296,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                       ></div>
                     )}
                   </div>
-                  
+
                   {/* Задачи дня */}
                   <DroppableDay date={date}>
                     <div>
@@ -2384,7 +2333,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                                     onKeyDown={(e) => {
                                       if (e.key === 'Enter' && mobileEditingText.trim()) {
                                         e.preventDefault();
-                                        if (!requireAuth('register')) return;
+
                                         addTaskInternal(mobileEditingText.trim(), date);
                                         setMobileEditingDate(null);
                                         setMobileEditingRowIndex(null);
@@ -2398,7 +2347,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                                     }}
                                     onBlur={() => {
                                       if (mobileEditingText.trim()) {
-                                        if (!requireAuth('register')) return;
+
                                         addTaskInternal(mobileEditingText.trim(), date);
                                       }
                                       setMobileEditingDate(null);
@@ -2416,7 +2365,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                                 <div
                                   onClick={() => {
                                     if (isTasksHidden) return;
-                                    if (!requireAuth('register')) return;
+
                                     setMobileEditingDate(date);
                                     setMobileEditingRowIndex(rowIndex);
                                     setMobileEditingText('');
@@ -2430,7 +2379,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                       })()}
                     </div>
                   </DroppableDay>
-                  
+
                 </div>
               );
             })}

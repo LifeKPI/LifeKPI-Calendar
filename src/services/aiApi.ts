@@ -1,6 +1,6 @@
+import { getAiKeys } from '@/services/aiKeys';
 /**
- * Direct AI API calls from client
- * Uses environment variables with VITE_ prefix
+ * Direct AI API calls from the browser using locally configured keys
  */
 
 const MODEL_CONFIG = {
@@ -14,7 +14,7 @@ const MODEL_CONFIG = {
   },
   'Google Flash': {
     provider: 'google',
-    model: 'gemini-1.5-flash',
+    model: 'gemini-2.5-flash',
   },
 };
 
@@ -27,7 +27,11 @@ interface ChatMessage {
  * Helper to get env var with or without VITE_ prefix
  */
 const getEnvVar = (name: string): string | undefined => {
-  return import.meta.env[`VITE_${name}`] || import.meta.env[name];
+  const keys = getAiKeys();
+  const map: Record<string, string> = {
+    DEEPSEEK_API_KEY: keys.deepseek, GOOGLE_API_KEY: keys.google, OPENROUTER_API_KEY: keys.openrouter,
+  };
+  return map[name] || undefined;
 };
 
 /**
@@ -36,7 +40,7 @@ const getEnvVar = (name: string): string | undefined => {
 async function callDeepSeek(messages: ChatMessage[], model: string): Promise<string> {
   const apiKey = getEnvVar('DEEPSEEK_API_KEY');
   if (!apiKey) {
-    throw new Error('DEEPSEEK_API_KEY or VITE_DEEPSEEK_API_KEY is not set in .env file');
+    throw new Error('Add your DeepSeek API key in Settings.');
   }
 
   const modelName = model === 'deepseek-reasoner' ? 'deepseek-reasoner' : 'deepseek-chat';
@@ -71,13 +75,13 @@ async function callDeepSeek(messages: ChatMessage[], model: string): Promise<str
 async function callGoogle(messages: ChatMessage[], model: string): Promise<string> {
   const apiKey = getEnvVar('GOOGLE_API_KEY');
   if (!apiKey) {
-    throw new Error('GOOGLE_API_KEY or VITE_GOOGLE_API_KEY is not set in .env file');
+    throw new Error('Add your Google Gemini API key in Settings.');
   }
   // Common misconfiguration: user pastes OpenRouter key into GOOGLE_API_KEY
   // Avoid making a network request that will fail and leak the wrong key in the URL.
   if (apiKey.startsWith('sk-or-')) {
     throw new Error(
-      'GOOGLE_API_KEY looks like an OpenRouter key (sk-or-...). Please set a valid Google Gemini API key, or rely on OpenRouter by setting OPENROUTER_API_KEY.'
+      'This looks like an OpenRouter key. Add it to the OpenRouter field in Settings.'
     );
   }
 
@@ -98,12 +102,13 @@ async function callGoogle(messages: ChatMessage[], model: string): Promise<strin
     });
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   const response = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
     },
     body: JSON.stringify({
       contents: contents,
@@ -116,19 +121,19 @@ async function callGoogle(messages: ChatMessage[], model: string): Promise<strin
   if (!response.ok) {
     const errorText = await response.text();
     let errorMessage = `Google API error: ${response.status} - ${errorText}`;
-    
+
     // Если это ошибка API ключа, делаем более понятное сообщение
     if (response.status === 400) {
       try {
         const errorData = JSON.parse(errorText);
         if (errorData.error?.code === 400 && errorData.error?.message?.includes('API key')) {
-          errorMessage = `Google API key is invalid or not configured. Please check your GOOGLE_API_KEY in .env file.`;
+          errorMessage = `Google API key is invalid or not configured. Please check Settings.`;
         }
       } catch (e) {
         // Если не удалось распарсить JSON, используем оригинальное сообщение
       }
     }
-    
+
     throw new Error(errorMessage);
   }
 
@@ -142,7 +147,7 @@ async function callGoogle(messages: ChatMessage[], model: string): Promise<strin
 async function callOpenRouter(messages: ChatMessage[], model: string, fallbackModel?: string): Promise<string> {
   const apiKey = getEnvVar('OPENROUTER_API_KEY');
   if (!apiKey) {
-    throw new Error('OPENROUTER_API_KEY or VITE_OPENROUTER_API_KEY is not set in .env file');
+    throw new Error('Add your OpenRouter API key in Settings.');
   }
 
   // Map model names to OpenRouter model IDs
@@ -183,7 +188,7 @@ async function callOpenRouter(messages: ChatMessage[], model: string, fallbackMo
     if (response.status === 404 && modelVariants.length > 1) {
       const currentIndex = modelVariants.indexOf(openRouterModel);
       if (currentIndex < modelVariants.length - 1) {
-        console.log(`[aiApi] Model ${openRouterModel} not found, trying fallback: ${modelVariants[currentIndex + 1]}`);
+
         return callOpenRouter(messages, model, modelVariants[currentIndex + 1]);
       }
     }
@@ -212,9 +217,9 @@ export async function callAI(
 
   // Получаем текущую дату для контекста
   const now = new Date();
-  const currentDate = now.toLocaleDateString('ru-RU', { 
-    year: 'numeric', 
-    month: 'long', 
+  const currentDate = now.toLocaleDateString('ru-RU', {
+    year: 'numeric',
+    month: 'long',
     day: 'numeric',
     weekday: 'long'
   });
@@ -226,13 +231,13 @@ export async function callAI(
 
   // Build system prompt with language support
   const isRussian = language === 'ru';
-  const languageInstruction = isRussian 
+  const languageInstruction = isRussian
     ? 'LANGUAGE: Always respond in Russian (русский язык). Use Russian for all your responses, explanations, and recommendations.'
     : 'LANGUAGE: Always respond in English. Use English for all your responses, explanations, and recommendations.';
-  
-  let systemPrompt = `You are a helpful AI assistant specialized in task planning, calendar management, and productivity analysis. 
+
+  let systemPrompt = `You are a helpful AI assistant specialized in task planning, calendar management, and productivity analysis.
 ${userName ? `The user's name is ${userName}. Address them by name occasionally to make the conversation more personal.` : ''}
-You help users manage their tasks, schedule events, and analyze their productivity. 
+You help users manage their tasks, schedule events, and analyze their productivity.
 
 ${languageInstruction}
 
@@ -253,29 +258,29 @@ IMPORTANT: Always analyze the user's ACTUAL tasks from their calendar. Base your
 
   // If tasks context is provided, enhance the prompt with detailed task analysis
   let enhancedMessage = message;
-  
+
   // Проверяем, не является ли это уже специально сформированным промптом
   // (содержит специальные разделы типа "=== СТАТИСТИКА", "=== ИНСТРУКЦИЯ" и т.д.)
   const isPreFormattedPrompt = /===.*(?:СТАТИСТИКА|STATISTICS|ИНСТРУКЦИЯ|INSTRUCTIONS|ЗАДАЧИ|TASKS)/i.test(message);
-  
+
   if (tasksContext && tasksContext.length > 0 && !isPreFormattedPrompt) {
-    console.log('[aiApi] Tasks context received:', tasksContext);
+
     const stats = (tasksContext as any).stats || {};
     const actualTasks = tasksContext.filter((t: any) => !t.stats);
-    
-    console.log('[aiApi] Actual tasks (filtered):', actualTasks);
-    console.log('[aiApi] Stats:', stats);
-    
+
+
+
+
     const tasksInfo = actualTasks.map((task: any) => {
-      const status = task.status === 'completed' ? '✅ Выполнено' : 
-                     task.status === 'in-progress' ? '🔄 В процессе' : 
+      const status = task.status === 'completed' ? '✅ Выполнено' :
+                     task.status === 'in-progress' ? '🔄 В процессе' :
                      '📋 К выполнению';
       const timeInfo = task.time ? ` (${task.time})` : '';
       const dateInfo = task.date && task.date !== 'без даты' ? ` [${task.date}]` : ' [без даты]';
       return `- ${task.title} - ${status}${timeInfo}${dateInfo}`;
     }).join('\n');
-    
-    console.log('[aiApi] Tasks info formatted:', tasksInfo);
+
+
 
     const completedCount = actualTasks.filter((t: any) => t.status === 'completed').length;
     const inProgressCount = actualTasks.filter((t: any) => t.status === 'in-progress').length;
@@ -293,13 +298,13 @@ IMPORTANT: Always analyze the user's ACTUAL tasks from their calendar. Base your
 Always reference specific tasks by name when giving advice. Don't give generic recommendations - be specific about which tasks to focus on.`;
 
     const statsText = isRussian
-      ? (stats.todayCount !== undefined 
+      ? (stats.todayCount !== undefined
           ? `\n\nСтатистика задач пользователя:\n- Задач на сегодня: ${stats.todayCount}\n- Задач без даты: ${stats.pendingCount}\n- Задач на ближайшие 7 дней: ${stats.upcomingCount}\n- Всего задач: ${stats.totalCount}\n- Выполнено сегодня: ${stats.completedToday}\n- В процессе: ${stats.inProgressToday}\n- К выполнению: ${stats.todoToday}`
           : `\n\nСтатистика:\n- Всего задач: ${totalCount}\n- Выполнено: ${completedCount} (${completionRate}%)\n- В процессе: ${inProgressCount}\n- К выполнению: ${todoCount}`)
       : (stats.todayCount !== undefined
           ? `\n\nUser task statistics:\n- Tasks today: ${stats.todayCount}\n- Tasks without date: ${stats.pendingCount}\n- Tasks in next 7 days: ${stats.upcomingCount}\n- Total tasks: ${stats.totalCount}\n- Completed today: ${stats.completedToday}\n- In progress: ${stats.inProgressToday}\n- To do: ${stats.todoToday}`
           : `\n\nStatistics:\n- Total tasks: ${totalCount}\n- Completed: ${completedCount} (${completionRate}%)\n- In progress: ${inProgressCount}\n- To do: ${todoCount}`);
-    
+
     const instructionHeader = isRussian ? '=== АКТУАЛЬНЫЕ ЗАДАЧИ ПОЛЬЗОВАТЕЛЯ ===' : '=== USER TASKS ===';
     const instructionSection = isRussian ? '=== ИНСТРУКЦИЯ ===' : '=== INSTRUCTIONS ===';
     const instructionText = isRussian
@@ -352,10 +357,10 @@ DON'T GIVE:
 - Long paragraphs without structure
 - Generic phrases without specifying a specific task from the list
 - Incorrect dates (check current date: ${currentDateShort})`;
-    
+
     enhancedMessage = `${message}\n\n${instructionHeader}\n${tasksInfo}${statsText}\n\n${instructionSection}\n${instructionText}`;
   } else if (isPreFormattedPrompt) {
-    console.log('[aiApi] Message is pre-formatted, skipping standard task context enhancement');
+
     // Для предварительно сформированных промптов просто используем сообщение как есть
     enhancedMessage = message;
   }
@@ -369,56 +374,28 @@ DON'T GIVE:
     })),
     { role: 'user', content: enhancedMessage },
   ];
-  
+
   // ЛОГИРОВАНИЕ: Что отправляется в ИИ
-  console.log('[aiApi] ===== SENDING TO AI =====');
-  console.log('[aiApi] System prompt length:', systemPrompt.length);
-  console.log('[aiApi] System prompt (first 500 chars):', systemPrompt.substring(0, 500));
-  console.log('[aiApi] Enhanced message length:', enhancedMessage.length);
-  console.log('[aiApi] Enhanced message:', enhancedMessage);
-  console.log('[aiApi] Conversation history length:', conversationHistory.length);
-  console.log('[aiApi] Total messages:', messages.length);
-  console.log('[aiApi] ===== END SENDING =====');
+
+
+
+
+
+
+
+
 
   let responseText: string;
-  const triedModels: string[] = [];
-
-  // Try primary provider first
-  try {
-    if (modelConfig.provider === 'deepseek') {
-      triedModels.push('DeepSeek');
-      responseText = await callDeepSeek(messages, modelConfig.model);
-    } else if (modelConfig.provider === 'google') {
-      triedModels.push('Google');
-      responseText = await callGoogle(messages, modelConfig.model);
-    } else {
-      throw new Error(`Unknown provider: ${modelConfig.provider}`);
-    }
-  } catch (primaryError) {
-    console.error(`Primary provider failed (${modelConfig.provider}):`, primaryError);
-    
-    // Try OpenRouter as fallback (only if OpenRouter API key is available)
-    const openRouterKey = getEnvVar('OPENROUTER_API_KEY');
-    if (!openRouterKey) {
-      const errorMessage = primaryError instanceof Error ? primaryError.message : 'Unknown error';
-      throw new Error(
-        `Failed to get AI response. Tried: ${triedModels.join(', ')}. ${errorMessage}. OpenRouter API key is not configured.`
-      );
-    }
-    
-    try {
-      console.log(`[aiApi] Falling back to OpenRouter for model: ${model}`);
-      triedModels.push('OpenRouter');
-      responseText = await callOpenRouter(messages, model);
-      console.log(`[aiApi] OpenRouter fallback successful (${responseText?.length || 0} chars)`);
-    } catch (fallbackError) {
-      console.error('Fallback provider failed:', fallbackError);
-      const errorMessage = primaryError instanceof Error ? primaryError.message : 'Unknown error';
-      const fallbackErrorMessage = fallbackError instanceof Error ? fallbackError.message : 'Unknown error';
-      throw new Error(
-        `Failed to get AI response. Tried: ${triedModels.join(', ')}. Primary error: ${errorMessage}. Fallback error: ${fallbackErrorMessage}`
-      );
-    }
+  // OpenRouter is selected only when no direct key is configured; do not silently
+  // send the same message to another provider after a failed request.
+  if (modelConfig.provider === 'deepseek' && getEnvVar('DEEPSEEK_API_KEY')) {
+    responseText = await callDeepSeek(messages, modelConfig.model);
+  } else if (modelConfig.provider === 'google' && getEnvVar('GOOGLE_API_KEY')) {
+    responseText = await callGoogle(messages, modelConfig.model);
+  } else if (getEnvVar('OPENROUTER_API_KEY')) {
+    responseText = await callOpenRouter(messages, model);
+  } else {
+    throw new Error('API_KEY_MISSING');
   }
 
   if (!responseText) {
