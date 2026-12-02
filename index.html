@@ -54,6 +54,13 @@
     <link rel="manifest" href="/favicon.ico/site.webmanifest" />
   </head>
   <body>
+    <script>
+      try {
+        const route = sessionStorage.getItem('lifekpi-pages-route');
+        sessionStorage.removeItem('lifekpi-pages-route');
+        if (route && /^\/(?:chat|privacy)(?:[?#]|$)/.test(route)) history.replaceState(null, '', route);
+      } catch (_) {}
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
