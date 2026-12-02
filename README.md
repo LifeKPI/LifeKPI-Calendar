@@ -6,7 +6,7 @@
 
 [Открыть календарь →](https://calendar.lifekpi.ru/)
 
-[![Логотип LifeKPI Calendar](public/LifeKPI%20Calendar.png)](https://calendar.lifekpi.ru/)
+[![Интерфейс LifeKPI Calendar: календарь с примерами задач и чат с ИИ](docs/calendar-interface.png)](https://calendar.lifekpi.ru/)
 
 > **Статус.** В этом репозитории находится версия без авторизации и Firebase: она хранит данные в браузере. Сайт опубликован на [calendar.lifekpi.ru](https://calendar.lifekpi.ru/) с помощью GitHub Pages. Изменения основной ветки автоматически собираются и публикуются через GitHub Actions.
 >
