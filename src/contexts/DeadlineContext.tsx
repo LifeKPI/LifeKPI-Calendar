@@ -273,7 +273,7 @@ export const DeadlineProvider = ({ children }: DeadlineProviderProps) => {
         const timeText = formatTimeUntil(deadline.timeUntil);
         const notification = new Notification('LifeKPI: Напоминание о дедлайне', {
           body: `"${deadline.task.title}" - ${timeText}`,
-          icon: '/favicon.ico',
+          icon: `${import.meta.env.BASE_URL}favicon.ico/favicon-96x96.png`,
           tag: toastKey,
           requireInteraction: deadline.reminderType === '15min',
         });

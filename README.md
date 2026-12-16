@@ -4,9 +4,9 @@
 
 Одна задача лежит в заметках, другая — в голове, а третью нужно перенести на завтра. LifeKPI Calendar собирает дела и разговор о них в одном окне. Можно назначить задаче дату и время, изменить статус или попросить ИИ помочь с планированием. Для обычной работы с календарём ключ ИИ не нужен.
 
-[Открыть календарь →](https://calendar.lifekpi.ru/)
+[Открыть календарь →](https://lifekpi.github.io/LifeKPI-Calendar/)
 
-[![Интерфейс LifeKPI Calendar: календарь с примерами задач и чат с ИИ](docs/calendar-interface.png)](https://calendar.lifekpi.ru/)
+[![Интерфейс LifeKPI Calendar: календарь с примерами задач и чат с ИИ](docs/calendar-interface.png)](https://lifekpi.github.io/LifeKPI-Calendar/)
 
 > **Языки.** Интерфейс доступен на русском и английском.
 

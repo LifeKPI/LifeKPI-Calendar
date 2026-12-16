@@ -16,49 +16,48 @@
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://lifekpi.app/" />
+    <meta property="og:url" content="https://lifekpi.github.io/LifeKPI-Calendar/" />
     <meta property="og:title" content="AI Calendar & Todo App | LifeKPI — Smart Task Planner" />
     <meta property="og:description" content="Умный AI-календарь и планировщик задач. Управляй расписанием через голосовой чат, создавай задачи естественным языком." />
-    <meta property="og:image" content="https://lifekpi.app/og-image.png" />
+    <meta property="og:image" content="https://lifekpi.github.io/LifeKPI-Calendar/web-app-manifest-512x512.png" />
     <meta property="og:site_name" content="LifeKPI" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="ru_RU" />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://lifekpi.app/" />
+    <meta property="twitter:url" content="https://lifekpi.github.io/LifeKPI-Calendar/" />
     <meta property="twitter:title" content="AI Calendar & Todo App | LifeKPI — Smart Task Planner" />
     <meta property="twitter:description" content="Умный AI-календарь и планировщик задач. Управляй расписанием через голосовой чат, создавай задачи естественным языком." />
-    <meta property="twitter:image" content="https://lifekpi.app/og-image.png" />
+    <meta property="twitter:image" content="https://lifekpi.github.io/LifeKPI-Calendar/web-app-manifest-512x512.png" />
 
     <!-- Hreflang для мультиязычности -->
-    <link rel="alternate" hreflang="en" href="https://lifekpi.app/" />
-    <link rel="alternate" hreflang="ru" href="https://lifekpi.app/?lang=ru" />
-    <link rel="alternate" hreflang="x-default" href="https://lifekpi.app/" />
+    <link rel="alternate" hreflang="en" href="https://lifekpi.github.io/LifeKPI-Calendar/" />
+    <link rel="alternate" hreflang="ru" href="https://lifekpi.github.io/LifeKPI-Calendar/?lang=ru" />
+    <link rel="alternate" hreflang="x-default" href="https://lifekpi.github.io/LifeKPI-Calendar/" />
 
     <!-- Canonical URL -->
-    <link rel="canonical" href="https://lifekpi.app/" />
+    <link rel="canonical" href="https://lifekpi.github.io/LifeKPI-Calendar/" />
 
     <!-- Favicon -->
-    <link rel="icon" type="image/png" href="/favicon.ico/favicon-96x96.png" sizes="96x96" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.ico/favicon.svg" />
-    <link rel="shortcut icon" href="/favicon.ico/favicon.ico" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/favicon.ico/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="%BASE_URL%favicon.ico/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.ico/favicon.svg" />
+    <link rel="shortcut icon" href="%BASE_URL%favicon.ico/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%favicon.ico/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="LifeKPI - AI Calendar & Todo" />
 
     <!-- Theme Color - будет динамически обновляться при переключении темы -->
     <meta name="theme-color" content="#ffffff" />
     <meta name="msapplication-TileColor" content="#ffffff" />
 
-    <!-- PWA Manifest -->
-    <link rel="manifest" href="/favicon.ico/site.webmanifest" />
   </head>
   <body>
     <script>
       try {
         const route = sessionStorage.getItem('lifekpi-pages-route');
         sessionStorage.removeItem('lifekpi-pages-route');
-        if (route && /^\/(?:chat|privacy)(?:[?#]|$)/.test(route)) history.replaceState(null, '', route);
+        const base = '%BASE_URL%';
+        if (route && route.startsWith(base) && /^(?:chat|privacy)(?:[/?#]|$)/.test(route.slice(base.length))) history.replaceState(null, '', route);
       } catch (_) {}
     </script>
     <div id="root"></div>

@@ -2945,13 +2945,13 @@ ${instructionText}`;
                 {/* Provider icon */}
                 {selectedModel === 'Google Flash' ? (
                   <img
-                    src="/Google-Logo.svg"
+                    src={`${import.meta.env.BASE_URL}Google-Logo.svg`}
                     alt="Google"
                     className="w-4 h-4 flex-shrink-0 object-contain"
                   />
                 ) : (
                   <img
-                    src="/DeepSeek-Logo.svg"
+                    src={`${import.meta.env.BASE_URL}DeepSeek-Logo.svg`}
                     alt="DeepSeek"
                     className="w-4 h-4 flex-shrink-0 object-contain"
                   />
@@ -3063,13 +3063,13 @@ ${instructionText}`;
                         {/* Provider icon */}
                         {isGoogle ? (
                         <img
-                          src="/Google-Logo.svg"
+                          src={`${import.meta.env.BASE_URL}Google-Logo.svg`}
                           alt="Google"
                             className="w-6 h-6 flex-shrink-0 object-contain"
                         />
                       ) : (
                         <img
-                          src="/DeepSeek-Logo.svg"
+                          src={`${import.meta.env.BASE_URL}DeepSeek-Logo.svg`}
                           alt="DeepSeek"
                             className="w-6 h-6 flex-shrink-0 object-contain"
                         />
@@ -3241,13 +3241,13 @@ ${instructionText}`;
                           >
                           {isGoogle ? (
                             <img
-                              src="/Google-Logo.svg"
+                              src={`${import.meta.env.BASE_URL}Google-Logo.svg`}
                               alt="Google"
                               className="w-6 h-6 flex-shrink-0 object-contain"
                             />
               ) : (
                             <img
-                              src="/DeepSeek-Logo.svg"
+                              src={`${import.meta.env.BASE_URL}DeepSeek-Logo.svg`}
                               alt="DeepSeek"
                               className="w-6 h-6 flex-shrink-0 object-contain"
                             />
