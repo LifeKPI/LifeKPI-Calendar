@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { DashboardSidebar } from './DashboardSidebar';
-import { ProductsHeader } from './ProductsHeader';
 import { ROUTES } from '@/constants';
 import { useSidebar } from '@/contexts/SidebarContext';
 
@@ -60,12 +59,11 @@ export const MainLayout: React.FC = () => {
           </div>
         </div>
       )}
-      <ProductsHeader />
       {/* Mobile: Кнопка раскрытия sidebar (видна только когда sidebar скрыт) */}
       {!sidebarOpen && (
         <button
           type="button"
-          className="lg:hidden absolute top-[61px] left-2 z-40 size-10 flex justify-center items-center gap-x-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors shadow-sm"
+          className="lg:hidden absolute top-2 left-2 z-40 size-10 flex justify-center items-center gap-x-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors shadow-sm"
           aria-label="Открыть меню"
           onClick={() => setSidebarOpen(true)}
         >

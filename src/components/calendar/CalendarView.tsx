@@ -27,6 +27,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { LOCAL_USER } from '@/services/localIdentity';
 import { useCalendar } from '@/contexts/CalendarContext';
 import { useSidebar } from '@/contexts/SidebarContext';
+import { ProductsMenu } from '@/components/layout/ProductsHeader';
 import { listenUserTasks, upsertTask, patchTask, removeTask, type UserTask } from '@/services/tasks';
 import toast from 'react-hot-toast';
 import { getAccentTextBaseClasses, getAccentButtonClasses, getAccentFocusRingClasses, getAccentBorderBaseClasses, getAccentDashedBorderClasses, getAccentCellHoverClasses } from '@/utils/theme';
@@ -1296,7 +1297,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
   return (
     <div className="flex flex-col h-full bg-white dark:bg-gray-800">
       {/* Header */}
-      <div className="flex items-center justify-between py-4 border-b border-gray-200 dark:border-neutral-700 flex-shrink-0 bg-gray-50 dark:bg-gray-900">
+      <div className="relative z-30 flex items-center justify-between py-4 border-b border-gray-200 dark:border-neutral-700 flex-shrink-0 bg-gray-50 dark:bg-gray-900">
           <div className={`flex items-center gap-3 pl-3 transition-all duration-300 ${!sidebarOpen ? 'lg:ml-0 ml-[40px]' : 'lg:ml-0 ml-0'}`}>
             <h2 className="text-2xl font-bold text-black dark:text-white select-none">{monthLabel}</h2>
           </div>
@@ -1333,6 +1334,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                   </svg>
                   <span className="hidden sm:inline">{isTasksHidden ? t('calendar.showTasks') : t('calendar.hideTasks')}</span>
                 </button>
+                <ProductsMenu />
                 {onToggleChat && !disableChatControls && (
                   <button
                     type="button"
@@ -1345,6 +1347,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                 )}
               </div>
             )}
+            {!isBackground && <div className="lg:hidden"><ProductsMenu /></div>}
             {/* Navigation buttons - круглые кнопки со стрелками (самые правые) */}
             <div className="flex items-center gap-1">
               <button

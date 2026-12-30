@@ -10,7 +10,7 @@ const products = [
   { path: 'Pomodoro-Timer', ru: 'Помодоро', en: 'Pomodoro', Icon: Timer },
 ];
 
-export function ProductsHeader() {
+export function ProductsMenu() {
   const { language } = useLanguage();
   const [open, setOpen] = useState(false);
   const ru = language === 'ru';
@@ -24,9 +24,7 @@ export function ProductsHeader() {
   }, []);
 
   return (
-    <header className="relative z-[60] flex h-[53px] shrink-0 items-center justify-between border-b border-slate-200 bg-white px-3 dark:border-slate-700 dark:bg-gray-900 sm:px-4">
-      <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{ru ? 'LifeKPI Календарь' : 'LifeKPI Calendar'}</span>
-      <div className="relative">
+    <div className="relative">
         <button type="button" onClick={() => setOpen(value => !value)} aria-label={ru ? 'Другие инструменты' : 'Other tools'} aria-haspopup="menu" aria-expanded={open} className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-300 bg-slate-100 text-slate-600 shadow-sm transition-colors hover:bg-slate-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
           <Menu className="h-4 w-4" />
         </button>
@@ -40,7 +38,6 @@ export function ProductsHeader() {
             ))}
           </div>
         </>}
-      </div>
-    </header>
+    </div>
   );
 }
