@@ -36,8 +36,8 @@ export const DashboardSidebar: React.FC = () => {
     <div
       className={`bg-gray-100 dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col items-center flex-shrink-0 transition-all duration-300 ${
         sidebarOpen ? 'w-16 translate-x-0 z-[60] relative' : 'w-0 -translate-x-full overflow-hidden'
-      } lg:w-16 lg:translate-x-0 lg:fixed lg:left-0 lg:top-0 lg:z-50 lg:h-screen`}
-      style={{ height: '100%' }}
+      } lg:w-16 lg:translate-x-0 lg:fixed lg:left-0 lg:top-[53px] lg:z-50`}
+      style={{ height: 'calc(var(--app-vh, 1vh) * 100 - 53px)' }}
     >
       {/* Mobile Close Button - только на мобильных, вверху sidebar */}
       <div className="lg:hidden flex-shrink-0 w-full flex justify-center pt-2 pb-1">
