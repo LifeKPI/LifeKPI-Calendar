@@ -2484,10 +2484,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label htmlFor="new-task-date" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   {t('calendar.modal.date')}
                 </label>
+                <div className="flex items-stretch gap-2">
                 <input
+                  id="new-task-date"
                   type="date"
                   value={modalTaskDate ? `${modalTaskDate.year}-${String(modalTaskDate.month).padStart(2, '0')}-${String(modalTaskDate.day).padStart(2, '0')}` : ''}
                   onChange={(e) => {
@@ -2506,14 +2508,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                       // showPicker требует пользовательский жест, игнорируем ошибку
                     }
                   }}
-                  className={`w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none cursor-pointer ${getAccentFocusRingClasses(accentColor)}`}
+                  className={`min-w-0 flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none cursor-pointer ${getAccentFocusRingClasses(accentColor)}`}
                 />
+                <button type="button" onClick={() => setModalTaskDate(today(getLocalTimeZone()))}
+                  className="min-h-10 w-20 shrink-0 rounded-lg border border-gray-200 bg-gray-100 px-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600">
+                  {t('calendar.modal.today')}
+                </button>
+                </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label htmlFor="new-task-time" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   {t('calendar.modal.time')}
                 </label>
+                <div className="flex items-stretch gap-2">
                 <input
+                  id="new-task-time"
                   type="time"
                   value={modalTaskTime}
                   onChange={(e) => setModalTaskTime(e.target.value)}
@@ -2525,8 +2534,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onToggleChat, isChat
                       // showPicker требует пользовательский жест, игнорируем ошибку
                     }
                   }}
-                  className={`w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none cursor-pointer ${getAccentFocusRingClasses(accentColor)}`}
+                  className={`min-w-0 flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none cursor-pointer ${getAccentFocusRingClasses(accentColor)}`}
                 />
+                <button type="button" onClick={() => {
+                  const now = new Date();
+                  setModalTaskTime(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+                }} className="min-h-10 w-20 shrink-0 rounded-lg border border-gray-200 bg-gray-100 px-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600">
+                  {t('calendar.modal.now')}
+                </button>
+                </div>
               </div>
             </div>
             <div className="flex justify-end gap-3 mt-6">

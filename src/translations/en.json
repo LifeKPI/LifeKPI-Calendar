@@ -215,6 +215,8 @@
       "date": "Date *",
       "title": "Task Title *",
       "time": "Time (optional)",
+      "today": "Today",
+      "now": "Now",
       "titlePlaceholder": "Enter task title"
     }
   },
