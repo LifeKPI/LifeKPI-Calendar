@@ -32,7 +32,7 @@ export function ProductsMenu() {
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div role="menu" className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-4rem)] w-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
             {products.map(({ path, ru: labelRu, en, Icon }) => (
-              <a key={path} role="menuitem" href={`https://lifekpi.github.io/LifeKPI-${path}/`} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+              <a key={path} role="menuitem" href={`https://lifekpi.github.io/${path}/`} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
                 <Icon className="h-4 w-4 text-slate-400" />{ru ? labelRu : en}
               </a>
             ))}
