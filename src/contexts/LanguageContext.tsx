@@ -34,14 +34,16 @@ const getNestedValue = (obj: Record<string, unknown>, path: string): string => {
 export const LanguageProvider = ({ children }: LanguageProviderProps) => {
   const [language, setLanguageState] = useState<Language>(() => {
     if (typeof window !== 'undefined') {
+      const requested = new URLSearchParams(window.location.search).get('lang');
+      if (requested === 'ru' || requested === 'en') return requested;
       const saved = localStorage.getItem('language');
       const validLanguages: Language[] = ['en', 'ru'];
       if (saved && validLanguages.includes(saved as Language)) {
         return saved as Language;
       }
-      return 'en';
+      return 'ru';
     }
-    return 'en';
+    return 'ru';
   });
 
   useEffect(() => {
@@ -53,6 +55,11 @@ export const LanguageProvider = ({ children }: LanguageProviderProps) => {
   const setLanguage = useMemo(() => {
     return (lang: Language) => {
       setLanguageState(lang);
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('lang')) {
+        url.searchParams.set('lang', lang);
+        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+      }
     };
   }, []);
 
